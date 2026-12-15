@@ -1,0 +1,140 @@
+{
+  "elf_sha256": "d3a122cb660ef9731f746f825f909aa009cd4a36f3cf3e92dda1c742e3bb5e9f",
+  "z3": "4.13.4",
+  "functions": {
+    "valid": {
+      "start": "0x11000",
+      "instructions": 18,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "next_res": {
+      "start": "0x11048",
+      "instructions": 60,
+      "terminal_guards": 19,
+      "query_result": "unsat"
+    },
+    "rounded": {
+      "start": "0x11138",
+      "instructions": 7,
+      "terminal_guards": 3,
+      "query_result": "unsat"
+    },
+    "effective": {
+      "start": "0x11154",
+      "instructions": 10,
+      "terminal_guards": 5,
+      "query_result": "unsat"
+    },
+    "add_fits": {
+      "start": "0x1117c",
+      "instructions": 15,
+      "terminal_guards": 5,
+      "query_result": "unsat"
+    },
+    "add_value": {
+      "start": "0x111b8",
+      "instructions": 15,
+      "terminal_guards": 5,
+      "query_result": "unsat"
+    },
+    "sub_fits": {
+      "start": "0x111f4",
+      "instructions": 15,
+      "terminal_guards": 5,
+      "query_result": "unsat"
+    },
+    "sub_value": {
+      "start": "0x11230",
+      "instructions": 15,
+      "terminal_guards": 5,
+      "query_result": "unsat"
+    },
+    "proxy_lt": {
+      "start": "0x1126c",
+      "instructions": 5,
+      "terminal_guards": 2,
+      "query_result": "unsat"
+    },
+    "proxy_eq": {
+      "start": "0x11280",
+      "instructions": 11,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "proxy_le": {
+      "start": "0x112ac",
+      "instructions": 7,
+      "terminal_guards": 2,
+      "query_result": "unsat"
+    },
+    "proxy_gt": {
+      "start": "0x112c8",
+      "instructions": 5,
+      "terminal_guards": 2,
+      "query_result": "unsat"
+    },
+    "proxy_ge": {
+      "start": "0x112dc",
+      "instructions": 7,
+      "terminal_guards": 2,
+      "query_result": "unsat"
+    },
+    "local_error": {
+      "start": "0x112f8",
+      "instructions": 3,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "malformed": {
+      "start": "0x11304",
+      "instructions": 3,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "failure": {
+      "start": "0x11310",
+      "instructions": 3,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "retry": {
+      "start": "0x1131c",
+      "instructions": 3,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "success": {
+      "start": "0x11328",
+      "instructions": 2,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "claim": {
+      "start": "0x11330",
+      "instructions": 3,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    }
+  },
+  "negative_controls": {
+    "effective": {
+      "pc": "0x1116c",
+      "original": "0x16061b",
+      "modified": "0x26061b",
+      "query_result": "sat"
+    },
+    "claim": {
+      "pc": "0x11330",
+      "original": "0x6452513",
+      "modified": "0x6552513",
+      "query_result": "sat"
+    },
+    "next_res": {
+      "pc": "0x11110",
+      "original": "0x767613",
+      "modified": "0x367613",
+      "query_result": "sat"
+    }
+  }
+}

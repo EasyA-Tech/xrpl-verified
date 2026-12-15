@@ -1,0 +1,212 @@
+// Path projection. Concrete step factories are replaced by typed responses.
+#include <algorithm>
+#include <array>
+#include <compare>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+#include <optional>
+#include <ranges>
+#include <stdexcept>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+namespace boost::container {template<class T>using flat_set=std::vector<T>;}
+namespace xrpl {
+using N=std::uint64_t;
+using UInt256=N;
+using Currency=N;
+using TER=int;
+struct AccountID {
+    N i;
+    constexpr AccountID(N v=0):i(v){}
+    auto operator<=>(AccountID const&)const=default;
+};
+struct MPTID {
+    N sequence;
+    AccountID issuer;
+    auto operator<=>(MPTID const&)const=default;
+};
+struct MPTIssue {
+    MPTID id;
+    MPTID getMptID()const{return id;}
+    AccountID getIssuer()const{return id.issuer;}
+    auto operator<=>(MPTIssue const&)const=default;
+};
+AccountID getMPTIssuer(MPTID const& id){return id.issuer;}
+using Opt=std::optional<N>;
+@@ter@@
+@@mode@@
+#define JLOG(x) (x)
+#define XRPL_ASSERT(x,msg) ((void)0)
+#define UNREACHABLE(msg) ((void)0)
+[[noreturn]] void invalid(){std::abort();}
+namespace beast {
+constexpr N kZero=0;
+struct Journal {
+    Journal trace()const{return {};}
+    Journal debug()const{return {};}
+    Journal warn()const{return {};}
+    Journal info()const{return {};}
+    Journal error()const{return {};}
+    template<class T>Journal operator<<(T const&)const{return {};}
+};
+}
+struct FlowException {TER code;};
+template<class E>[[noreturn]]void Throw(TER code,char const*){throw E{code};}
+template<class E>[[noreturn]]void Throw(char const* msg){throw E(msg);}
+constexpr bool isXRP(Currency c){return c==0;}
+constexpr bool isXRP(AccountID a){return a.i==0;}
+constexpr Currency xrpCurrency(){return 0;}
+constexpr AccountID xrpAccount(){return 0;}
+constexpr AccountID noAccount(){return 1;}
+template<class T>concept ValidPathAsset=std::is_same_v<T,Currency>||std::is_same_v<T,MPTID>;
+template<class T>struct CountedObject {};
+@@visitor@@
+@@issue@@
+struct XRPAmount{}; struct MPTAmount{}; struct IOUAmount{};
+template<class T>struct AmountType{};
+@@asset@@
+@@path@@
+@@elements@@
+std::size_t STPathElement::getHash(STPathElement const&){return 0;}
+namespace JsonOptions {enum class Values{None};}
+struct STPath:std::vector<STPathElement>{
+    int getJson(JsonOptions::Values)const{return 0;}
+};
+using STPathSet=std::vector<STPath>;
+struct Quality {N value;};
+struct AMMContext {};
+struct ReadView {};
+struct Book {Asset in,out;};
+using Fields=std::array<N,7>;
+struct Step {
+    Fields values;
+    std::optional<Book> book{};
+    auto bookStepBook()const{return book;}
+    std::optional<std::pair<AccountID,AccountID>> directStepAccts()const{
+        if(book)return {};
+        N a=values[1],b=values[2];
+        if(values[0]==0)return {{b?0:a,b?a:0}};
+        return {{a,b}};
+    }
+    bool operator==(Step const& rhs)const{return values==rhs.values;}
+};
+@@strand@@
+@@context@@
+using Made=std::pair<TER,std::unique_ptr<Step>>;
+N policy=0;
+Made make(StrandContext const& c,Step step){
+    auto const code=step.values[0];
+    TER rc=0;
+    if(policy==1&&c.isDefaultPath)rc=terNO_LINE;
+    if(policy==2&&!c.isDefaultPath)rc=tecNO_ISSUER;
+    if(policy==3&&c.isLast)rc=temBAD_PATH_LOOP;
+    if(policy==4&&c.strandSize==1)rc=terNO_ACCOUNT;
+    if(policy==5&&code==3)rc=tecNO_ISSUER;
+    if(policy==6&&c.isFirst&&code==1)rc=terNO_LINE;
+    if(policy==7)rc=c.isDefaultPath?int(terNO_ACCOUNT):code==3?int(tecNO_ISSUER):int(terNO_LINE);
+    if(rc)return {rc,nullptr};
+    return {tesSUCCESS,std::make_unique<Step>(step)};
+}
+Made makeXrpEndpointStep(StrandContext const& c,AccountID a){return make(c,Step{{0,a.i,c.isLast}});}
+Made makeMptEndpointStep(StrandContext const& c,AccountID a,AccountID b,MPTID id){
+    return make(c,Step{{1,a.i,b.i,id.sequence,id.issuer.i}});
+}
+Made makeDirectStepI(StrandContext const& c,AccountID a,AccountID b,Currency k){
+    return make(c,Step{{2,a.i,b.i,k}});
+}
+using Triple=std::array<N,3>;
+Triple assetFields(Asset const& a){
+    return a.visit([](Issue const& x)->Triple{return {0,x.currency,x.account.i};},
+        [](MPTIssue const& x)->Triple{return {1,x.id.sequence,x.id.issuer.i};});
+}
+Made book(StrandContext const& c,Asset in,Asset out){
+    auto l=assetFields(in),r=assetFields(out);
+    return make(c,Step{{3,l[0],l[1],l[2],r[0],r[1],r[2]},Book{in,out}});
+}
+Made makeBookStepMx(StrandContext const& c,MPTIssue a){return book(c,a,xrpIssue());}
+Made makeBookStepIx(StrandContext const& c,Issue a){return book(c,a,xrpIssue());}
+Made makeBookStepXm(StrandContext const& c,MPTID b){return book(c,xrpIssue(),b);}
+Made makeBookStepXi(StrandContext const& c,Issue b){return book(c,xrpIssue(),b);}
+Made makeBookStepMi(StrandContext const& c,MPTIssue a,Issue b){return book(c,a,b);}
+Made makeBookStepMm(StrandContext const& c,MPTIssue a,MPTID b){return book(c,a,b);}
+Made makeBookStepIm(StrandContext const& c,Issue a,MPTID b){return book(c,a,b);}
+Made makeBookStepIi(StrandContext const& c,Issue a,Issue b){return book(c,a,b);}
+@@pay@@
+std::optional<Asset> parseAsset(){
+    N type,id,issuer;
+    if(!(std::cin>>type>>id>>issuer))invalid();
+    if(type==2)return {};
+    if(type)return Asset(MPTID{id,issuer});
+    return Issue{id,issuer};
+}
+STPathElement element(){
+    N account,t,id,owner,issuer;
+    if(!(std::cin>>account>>t>>id>>owner>>issuer))invalid();
+    std::optional<AccountID> a,b;
+    std::optional<PathAsset> k;
+    if(account)a=AccountID{account-1};
+    if(issuer)b=AccountID{issuer-1};
+    if(t==1)k=PathAsset{Currency{id}};
+    if(t==2)k=PathAsset{MPTID{id,owner}};
+    return STPathElement(a,k,b);
+}
+template<class T>void emit(T x){std::cout<<' '<<x;}
+void stepFields(Step const& step){for(auto x:step.values)emit(x);}
+void strandFields(Strand const& s){emit(s.size());for(auto const& step:s)stepFields(*step);}
+void row(N mode){
+    std::cout<<mode;
+    ReadView v{};
+    AMMContext a{};
+    std::optional<Quality> q{Quality{100}};
+    Opt domain{91};
+    if(!mode){
+        policy=0;
+        bool first,last;
+        if(!(std::cin>>first>>last))invalid();
+        auto asset=parseAsset().value();
+        auto left=element(),right=element();
+        Strand prior;
+        if(!first)prior.push_back(std::make_unique<Step>());
+        std::array<boost::container::flat_set<Asset>,2> seen;
+        boost::container::flat_set<Asset> books;
+        StrandContext c{v,prior,10,20,asset,q,last,true,OfferCrossing::No,false,seen,books,a,domain,{}};
+        auto [rc,s]=toStep(c,&left,&right,asset);
+        emit(rc);if(s)stepFields(*s);
+    }else{
+        N source,dest,kind,num;
+        bool defaults;
+        if(!(std::cin>>source>>dest>>kind>>defaults>>policy))invalid();
+        auto deliver=parseAsset().value();
+        auto cap=parseAsset();
+        if(!(std::cin>>num)||num>6)invalid();
+        STPathSet paths(num);
+        for(auto& p:paths){
+            N len;
+            if(!(std::cin>>len)||len>8)invalid();
+            for(N i=0;i<len;++i)p.push_back(element());
+        }
+        if(mode==1){
+            auto [rc,s]=toStrand(v,source,dest,deliver,q,cap,paths.at(0),true,OfferCrossing(kind),a,domain,{});
+            emit(rc);strandFields(s);
+        }else{
+            try{
+                auto [rc,all]=toStrands(v,source,dest,deliver,q,cap,paths,defaults,true,OfferCrossing(kind),a,domain,{});
+                emit(rc);emit(0);emit(all.size());for(auto const& s:all)strandFields(s);
+            }catch(FlowException const& e){emit(e.code);emit(1);emit(0);}
+        }
+    }
+    std::cout<<'\n';
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);std::cin.tie(nullptr);
+    unsigned group,mode;
+    while(std::cin>>group>>mode)xrpl::row(mode);
+    if(!std::cin.eof())return 1;
+}
+

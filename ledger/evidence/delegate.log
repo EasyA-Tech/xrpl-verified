@@ -1,0 +1,92 @@
+{
+  "by_kind": {
+    "apply_direct": 46,
+    "delete_direct": 40,
+    "payment": 2250,
+    "query": 5830,
+    "registry": 492,
+    "set": 1125,
+    "trust_set": 528
+  },
+  "cases": 10311,
+  "cases_sha256": "491102bd3950ce54369cfb934f26a61d943883b17b95b88b79b0b824c096dbac",
+  "control_disagreements": {
+    "amount_equality": 72,
+    "count": 24,
+    "fields": 1115,
+    "flags": 175,
+    "limit": 156,
+    "page": 190,
+    "semantic": 1848,
+    "size": 24,
+    "sponsor": 4
+  },
+  "delegable_per_rules": {
+    "0": 31,
+    "1": 69,
+    "2": 37,
+    "3": 32
+  },
+  "direct": {
+    "A": {
+      "-192": 23,
+      "-195": 10,
+      "0": 9,
+      "144": 4
+    },
+    "D": {
+      "-195": 20,
+      "0": 6,
+      "144": 14
+    }
+  },
+  "query": {
+    "no_matching_grant": 993,
+    "ordinary": 1188,
+    "sandbox_reject": 2005,
+    "semantic_accept": 1373,
+    "semantic_reject": 62,
+    "whole": 209
+  },
+  "results_sha256": "d0778c4a5ceaf7c3f4a61f26102dc61ce2705ab4036270d6a1d18beae1553268",
+  "semantic_and_dispatch": {
+    "P": {
+      "-85/-85": 1078,
+      "-85/0": 648,
+      "0/-85": 28,
+      "0/0": 496
+    },
+    "T": {
+      "-85/-85": 310,
+      "-85/0": 62,
+      "0/-85": 111,
+      "0/0": 45
+    }
+  },
+  "set_phases": {
+    "apply": {
+      "-195": 10,
+      "0": 431,
+      "121": 10,
+      "139": 18,
+      "141": 18
+    },
+    "preclaim": {
+      "-96": 53,
+      "0": 487,
+      "138": 18,
+      "140": 7,
+      "196": 9
+    },
+    "preflight": {
+      "-252": 48,
+      "-299": 503,
+      "0": 574
+    }
+  },
+  "successful_set": {
+    "created": 191,
+    "deleted": 12,
+    "updated": 228
+  }
+}

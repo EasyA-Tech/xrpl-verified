@@ -1,0 +1,25 @@
+# From a submitted path to a payment receipt
+
+[RouteBuild](proofs/RouteBuild.lean) implements the [path-construction functions](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/paths/PaySteps.cpp#L57-L684) on decoded elements. An account, currency, MPT identifier or issuer may be present or absent. An MPT identifier packs the sequence above a 160-bit issuer. Monetary execution is separate from these checks.
+
+## Construction
+
+[RouteShape](proofs/RouteShape.lean) proves that normalization preserves every provided path element in order, starts at the sender and ends at the destination. It can add **five** elements. The [tight example](proofs/RouteCases.lean) needs a source, the issuer of SendMax, a currency conversion, the issuer of the delivered currency and the destination. A capacity reservation in C++ does not impose a path length limit.
+
+[RouteMade](proofs/RouteMade.lean) proves that each step passed its factory with the actual prefix of earlier steps. Each successful strand is nonempty and has at most 2(n + 4) steps for n provided elements. [RouteChain](proofs/RouteChain.lean) gives an independent account and asset transition witness at any cut of the result. Adjacent accounts agree. Each book takes the current asset and produces its declared output. The final account and asset satisfy the release check, including the alternative issuer allowed at the destination.
+
+[RouteSelect](proofs/RouteSelect.lean), [RouteResult](proofs/RouteResult.lean) and [RouteOrder](proofs/RouteOrder.lean) prove that the optional default path participates first. The first malformed result aborts the set. A recoverable failure permits later successes. If all candidates fail without a malformed result the last failure is returned. With no candidates the result is temRIPPLE_EMPTY. On success the result contains precisely the successful strands, in order of first occurrence, without duplicates. The empty-success exception is unreachable in this model. The [C++ path check](PathNative.md) uses supplied step factory outcomes.
+
+## Construction with shared state
+
+[RouteStamp](proofs/RouteStamp.lean) proves that every earlier call had the last-step flag clear. [RouteFactory](proofs/RouteFactory.lean) uses this fact to recover the three sets shared by the [strand context](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/paths/PaySteps.cpp#L686-L722). A chronological replay of an accepted route gives only success codes. [RouteSeen](proofs/RouteSeen.lean) proves that book outputs cannot repeat, including across intervening endpoint or direct steps.
+
+The factory checks [book policy](StepPolicy.md), [XRP endpoints](XrpEndpoint.md), [MPT endpoints](MptEndpoint.md) and [trust-line steps](proofs/RouteDirect.lean). [RoutePermissions](proofs/RoutePermissions.lean) covers pure issue and redeem exemptions, the two-sided NoRipple check, the source authorization flag at zero balance and the credit limit condition. [DirectCheckNative](DirectCheckNative.md) exercises these [construction checks](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/paths/DirectStep.cpp#L825-L925) separately. [XRP](XrpCheckNative.md) and [MPT](MptCheckNative.md) have their own release comparisons.
+
+## Amounts and correspondence
+
+[RouteSlots](proofs/RouteSlots.lean) assigns one engine slot to each distinct strand and one initial cache to each step in that strand. Repeated fills may select the same strand. [RouteCaps](proofs/RouteCaps.lean) proves that published amounts on a successful integral payment equal the sum of receipts. Each receipt traces to a constructed path, including its step checks. With the [reachable-call conditions](Reachable.md), successful amounts respect SendMax and delivery limits. Each receipt then has a linked chain of cached amounts of the correct length and a surviving sandbox. See [payment execution](FlowProof.md).
+
+In [RouteSample](proofs/RouteSample.lean), two holders trade no other asset. A decoded payment between holders 7 and 8 implies issuer 84. The two factory checks pass. A requested delivery of 60 at a ten percent fee would need 66. The permitted partial payment spends 44 and publishes 40, with working view 4 and no removals. The [endpoint calculation](proofs/MptEndpointExample.lean) covers the reverse, limited forward and validation calls.
+
+The general path proof uses typed account, asset and field values. It does not validate raw unknown type bits. Rules and observations of issuer state, authorization, liquidity, price and actual writes are inputs. The selected route determines the arguments to the step observer. Correct implementation of each individual step and agreement between ledger reads and writes still need separate proofs. The sample supplies its two endpoint observers, transfer-rate facts and view identifiers. Neither the sample nor the native comparisons prove consensus or complete server behavior.

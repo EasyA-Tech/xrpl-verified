@@ -1,0 +1,51 @@
+{
+  "z3": "4.13.4",
+  "queries": {
+    "paths": "unsat",
+    "local_codes": "unsat",
+    "decision": "unsat",
+    "result_code": "unsat",
+    "reset_rebuild": "unsat",
+    "fee_burn": "unsat",
+    "sequence": "unsat",
+    "charge_only": "unsat",
+    "full_effects": "unsat",
+    "excluded": "unsat",
+    "transfer": "sat",
+    "denied_claim": "sat",
+    "unfunded_claim": "sat",
+    "invariant_claim": "sat",
+    "metadata_claim": "sat",
+    "double_oversize": "sat",
+    "protocol_rejection": "sat"
+  },
+  "payment": "f4de5144d5b473b833bf23f5500c50905f5615b5ab6a1c94d658a4c5fdb3516b",
+  "payment_entries": [
+    "deposit",
+    "native_code",
+    "native_dst",
+    "native_src"
+  ],
+  "transactor": "48c63b6183c9b30d14ca2884bcad1780886fe93fddb8640323fef10b969ba80a",
+  "transactor_entries": [
+    "consume_seq",
+    "fee_balance"
+  ],
+  "operator_apply": "69b7c365c4c9f32b28998eee416cb3bb803b518105246d456a9173312158f133",
+  "operator_apply_entries": [
+    "applied",
+    "attempts",
+    "burn",
+    "final_code",
+    "kind",
+    "metadata"
+  ],
+  "reset": "53bd27d98f0374477fc59737d4be300889be7efaa260d372dd7ed8a495caaa43",
+  "reset_entries": [
+    "reset_balance",
+    "reset_code",
+    "reset_discard",
+    "reset_fee",
+    "reset_sequence"
+  ]
+}

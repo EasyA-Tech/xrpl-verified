@@ -1,0 +1,23 @@
+(set-logic QF_BV)
+; benchmark generated from python API
+(set-info :status unknown)
+(declare-fun accountSequence () (_ BitVec 32))
+(declare-fun base () (_ BitVec 64))
+(declare-fun amount () (_ BitVec 64))
+(declare-fun reserve () (_ BitVec 64))
+(declare-fun fee () (_ BitVec 64))
+(declare-fun before () (_ BitVec 64))
+(declare-fun destination () (_ BitVec 64))
+(declare-fun originalDst () (_ BitVec 64))
+(declare-fun originalSrc () (_ BitVec 64))
+(declare-fun transferFee () (_ BitVec 64))
+(declare-fun paymentAmount () (_ BitVec 64))
+(assert
+ (and (bvsge before (_ bv0 64)) (bvsge destination (_ bv0 64)) (bvsle (bvadd ((_ sign_extend 3) before) ((_ sign_extend 3) destination)) (_ bv100000000000000000 67)) (bvsgt amount (_ bv0 64)) (bvsle amount (_ bv100000000000000000 64)) (bvsge fee (_ bv0 64)) (bvsle fee before) (bvslt fee (_ bv100000000000000000 64)) (bvsge reserve (_ bv0 64)) (bvslt (bvadd ((_ sign_extend 3) reserve) ((_ sign_extend 3) amount)) (_ bv9223372036854775808 67)) (bvsge base (_ bv0 64)) (and (distinct (_ bv4294967295 32) accountSequence) true)))
+(assert
+ (let ((?x24 ((_ sign_extend 3) transferFee)))
+(let ((?x652 ((_ sign_extend 3) paymentAmount)))
+(let ((?x85 (bvadd (bvsub (bvsub ((_ sign_extend 3) originalSrc) ?x24) ?x652) (bvadd ((_ sign_extend 3) originalDst) ?x652))))
+(let (($x125 (= (bvadd ?x85 ?x24) (bvadd ((_ sign_extend 3) originalSrc) ((_ sign_extend 3) originalDst)))))
+(not $x125))))))
+(check-sat)

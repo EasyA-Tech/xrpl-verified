@@ -1,0 +1,58 @@
+{
+  "cases": 50486,
+  "cases_sha256": "b3dfb5f62162a692561b080234e7370386332b2d51085acabb60ed826404c7c7",
+  "check": {
+    "-290": 1188,
+    "-291": 2304,
+    "-90": 792,
+    "-94": 24392,
+    "-95": 312,
+    "-96": 768,
+    "0": 13324,
+    "128": 482,
+    "134": 96,
+    "135": 96,
+    "144": 432,
+    "145": 6300
+  },
+  "control_disagreements": {
+    "amm": 144,
+    "auth": 240,
+    "book": 48,
+    "book_side": 504,
+    "both": 576,
+    "cleanup": 192,
+    "deep": 3384,
+    "dry": 422,
+    "exception": 6572,
+    "freeze": 1128,
+    "incoming": 288,
+    "outgoing": 288,
+    "policy": 9420,
+    "same": 24091,
+    "seen": 21674,
+    "transfer": 6300,
+    "zero": 240
+  },
+  "events": {
+    "buy": 6758,
+    "late_error": 7906,
+    "payment": 3904,
+    "sell": 2662,
+    "source_inserted_destination_duplicate": 444
+  },
+  "groups": {
+    "authorization": 5760,
+    "credit": 630,
+    "freeze": 32768,
+    "lp": 2880,
+    "ripple": 4608,
+    "shape": 3840
+  },
+  "no_ripple": {
+    "-90": 288,
+    "-94": 3456,
+    "0": 864
+  },
+  "results_sha256": "1318eab98754fa481aa2a7c33b211d0990bf9844266510820654ff9c22f16663"
+}

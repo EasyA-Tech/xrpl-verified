@@ -1,0 +1,81 @@
+[
+  {
+    "TransactionType": "Payment",
+    "Sequence": 1,
+    "Amount": "1000000",
+    "Fee": "12",
+    "SigningPubKey": "ED0000000000000000000000000000000000000000000000000000000000000000",
+    "TxnSignature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "Account": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+    "Destination": "rrrrrrrrrrrrrrrrrrrrHeBwGj"
+  },
+  {
+    "TransactionIndex": 0,
+    "AffectedNodes": [
+      {
+        "ModifiedNode": {
+          "LedgerEntryType": "AccountRoot",
+          "PreviousTxnLgrSeq": 99,
+          "PreviousTxnID": "0000000000000000000000000000000000000000000000000000000000000065",
+          "LedgerIndex": "0000000000000000000000000000000000000000000000000000000000000001",
+          "PreviousFields": {
+            "Sequence": 1,
+            "Balance": "4000000"
+          },
+          "FinalFields": {
+            "Flags": 0,
+            "Sequence": 2,
+            "OwnerCount": 0,
+            "Balance": "2999988",
+            "Account": "rrrrrrrrrrrrrrrrrrrrBZbvji"
+          }
+        }
+      },
+      {
+        "ModifiedNode": {
+          "LedgerEntryType": "AccountRoot",
+          "PreviousTxnLgrSeq": 99,
+          "PreviousTxnID": "0000000000000000000000000000000000000000000000000000000000000066",
+          "LedgerIndex": "0000000000000000000000000000000000000000000000000000000000000002",
+          "PreviousFields": {
+            "Flags": 65536,
+            "Balance": "2000000"
+          },
+          "FinalFields": {
+            "Flags": 0,
+            "Sequence": 3,
+            "OwnerCount": 0,
+            "Balance": "3000000",
+            "Account": "rrrrrrrrrrrrrrrrrrrrHeBwGj"
+          }
+        }
+      }
+    ],
+    "TransactionResult": "tesSUCCESS"
+  },
+  {
+    "TransactionIndex": 0,
+    "AffectedNodes": [
+      {
+        "ModifiedNode": {
+          "LedgerEntryType": "AccountRoot",
+          "PreviousTxnLgrSeq": 99,
+          "PreviousTxnID": "0000000000000000000000000000000000000000000000000000000000000065",
+          "LedgerIndex": "0000000000000000000000000000000000000000000000000000000000000001",
+          "PreviousFields": {
+            "Sequence": 1,
+            "Balance": "4000000"
+          },
+          "FinalFields": {
+            "Flags": 0,
+            "Sequence": 2,
+            "OwnerCount": 0,
+            "Balance": "3999988",
+            "Account": "rrrrrrrrrrrrrrrrrrrrBZbvji"
+          }
+        }
+      }
+    ],
+    "TransactionResult": "tecOVERSIZE"
+  }
+]

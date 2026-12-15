@@ -1,0 +1,44 @@
+{
+  "z3": "4.13.4",
+  "payment": "f4de5144d5b473b833bf23f5500c50905f5615b5ab6a1c94d658a4c5fdb3516b",
+  "transactor": "48c63b6183c9b30d14ca2884bcad1780886fe93fddb8640323fef10b969ba80a",
+  "payment_entries": [
+    "claim",
+    "deposit",
+    "features",
+    "flag_mask",
+    "flight",
+    "native_auth",
+    "native_code",
+    "native_dst",
+    "native_password",
+    "native_src",
+    "single"
+  ],
+  "transactor_entries": [
+    "check_prior",
+    "check_seq",
+    "consume_code",
+    "consume_seq",
+    "fee_balance",
+    "fee_code",
+    "fee_update"
+  ],
+  "queries": {
+    "complete_paths": "unsat",
+    "admission": "unsat",
+    "fee_and_sequence": "unsat",
+    "debit": "unsat",
+    "credit": "unsat",
+    "reserve": "unsat",
+    "destination": "unsat",
+    "local_failure": "unsat",
+    "conservation": "unsat",
+    "success": "sat",
+    "denied": "sat",
+    "unfunded": "sat",
+    "small_deposit": "sat",
+    "preauthorized": "sat",
+    "wrong_sequence": "sat"
+  }
+}

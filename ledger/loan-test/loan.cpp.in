@@ -1,0 +1,131 @@
+// Finite synthetic test adapter for the original ValidLoan callback pair.
+// Balances are small signed integers. All cases use loan scale zero.
+// Status 0 has no broker, 1 no vault, 2 an open vault, 3 a closed vault.
+// Action 0 is creation, 1 an edit, 2 deletion, 3 an unrelated entry.
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <initializer_list>
+#include <iostream>
+#include <optional>
+#include <utility>
+#include <vector>
+
+namespace xrpl {
+struct Null {
+    template <class T> Null& operator<<(T const&) { return *this; }
+};
+#define JLOG(...) Null{}
+namespace beast {
+struct Journal {};
+constexpr int kZero = 0;
+}
+using TER = int;
+using XRPAmount = int;
+constexpr int ltLOAN=137, ttLOAN_SET=80, ttLOAN_DELETE=81, ttLOAN_MANAGE=82, ttLOAN_PAY=84;
+constexpr int featureLendingProtocolV1_1=0;
+constexpr std::uint32_t lsfLoanImpaired=0x20000, lsfLoanDefault=0x10000, lsfLoanOverpayment=0x40000;
+constexpr std::uint32_t kLoanRedemptionBuffer=60;
+bool isTesSuccess(int rc) { return rc == 0; }
+
+struct STTx {
+    int tx;
+    int getTxnType() const { return tx; }
+};
+
+struct Field {
+    int index;
+    struct Opt { int index; };
+    Opt operator~() const { return {index}; }
+    const char* getName() const { return "n"; }
+};
+
+// Local array indexes only. No serialized field numbers appear in this adapter.
+constexpr Field sfLoanBrokerID{0}, sfVaultID{1}, sfStartDate{2}, sfPaymentInterval{3},
+    sfPaymentRemaining{4}, sfRedemptionDate{5}, sfTotalValueOutstanding{6},
+    sfPrincipalOutstanding{7}, sfManagementFeeOutstanding{8}, sfLoanServiceFee{9},
+    sfLatePaymentFee{10}, sfClosePaymentFee{11}, sfPeriodicPayment{12}, sfAsset{13},
+    sfLoanScale{14}, sfNextPaymentDueDate{15};
+
+struct SLE {
+    using ConstRef = SLE const*;
+    int type = ltLOAN;
+    std::uint32_t flags = 0;
+    std::array<long long, 16> vals{};
+    bool isFlag(std::uint32_t f) const { return (flags & f) != 0; }
+    int getType() const { return type; }
+    long long& at(Field f) { return vals[f.index]; }
+    long long at(Field f) const { return vals[f.index]; }
+    std::optional<long long> at(Field::Opt f) const {
+        return vals[f.index] ? std::optional<long long>{vals[f.index]} : std::nullopt;
+    }
+};
+
+struct ValidLoan {
+    std::vector<std::pair<SLE::ConstRef,SLE::ConstRef>> loans_, deletedLoans_;
+    void visitEntry(bool, SLE::ConstRef, SLE::ConstRef);
+    bool finalize(STTx const&, TER, XRPAmount const, struct ReadView const&, beast::Journal const&);
+};
+
+struct Number {
+    long long n = 0;
+    Number() = default;
+    Number(int i, long long scale) : n(i) { if (scale != 0) std::abort(); }
+    operator long long() const { return n; }
+};
+
+struct Asset {
+    long long v;
+    bool integral() const { return v != 2; }
+};
+
+enum class VaultKind { OpenEnded, ClosedEnded };
+VaultKind getVaultKind(SLE::ConstRef x) {
+    return x->type == 1 ? VaultKind::ClosedEnded : VaultKind::OpenEnded;
+}
+
+namespace keylet {
+long long loanBroker(long long x) { return x; }
+long long vault(long long x) { return x; }
+}
+
+struct ReadView {
+    int fix, status;
+    SLE broker, vault;
+    ReadView const& rules() const { return *this; }
+    bool enabled(int) const { return fix; }
+    SLE::ConstRef read(long long k) const {
+        if (k == 9 && status >= 1) return &broker;
+        if (k == 10 && status >= 2) return &vault;
+        return nullptr;
+    }
+};
+
+@@METHODS@@
+}
+
+int main() {
+    using namespace xrpl;
+    int fix, tx, rc, action, status, asset;
+    SLE a, b;
+    ReadView v{};
+    while (std::cin >> fix >> tx >> rc >> action >> a.flags >> b.flags >> status >> asset
+            >> v.vault.at(sfRedemptionDate) >> b.at(sfStartDate) >> b.at(sfPaymentInterval)
+            >> a.at(sfPaymentRemaining) >> b.at(sfPaymentRemaining)
+            >> a.at(sfNextPaymentDueDate) >> b.at(sfNextPaymentDueDate)
+            >> a.at(sfTotalValueOutstanding) >> b.at(sfTotalValueOutstanding)
+            >> a.at(sfPrincipalOutstanding) >> b.at(sfPrincipalOutstanding)
+            >> b.at(sfManagementFeeOutstanding) >> b.at(sfPeriodicPayment)
+            >> b.at(sfLoanServiceFee) >> b.at(sfLatePaymentFee) >> b.at(sfClosePaymentFee)) {
+        a.type = b.type = (action == 3 ? 97 : ltLOAN);
+        b.at(sfLoanBrokerID) = 9;
+        v.fix = fix;
+        v.status = status;
+        v.broker.at(sfVaultID) = 10;
+        v.vault.type = status == 3;
+        v.vault.at(sfAsset) = asset;
+        ValidLoan inv;
+        inv.visitEntry(action == 2, action == 0 ? nullptr : &a, &b);
+        std::cout << inv.finalize(STTx{tx}, rc, 0, v, beast::Journal{}) << '\n';
+    }
+}

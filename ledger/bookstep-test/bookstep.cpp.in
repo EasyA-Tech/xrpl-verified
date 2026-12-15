@@ -1,0 +1,566 @@
+// Typed observations for the extracted BookStep logic. Integer amount
+// fixtures below are deliberately separate from full path arithmetic.
+#include <algorithm>
+#include <array>
+#include <compare>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace boost::container {template<class T> using flat_set=std::set<T>;}
+namespace boost::multiprecision {using int128_t=__int128;}
+namespace xrpl {
+using TER=int;
+using U32=std::uint32_t;
+using U64=std::uint64_t;
+using I64=std::int64_t;
+using UInt256=U64;
+using AccountID=U32;
+using Opt=std::optional<U64>;
+using std::to_string;
+@@ter@@
+@@success@@
+@@one@@
+@@ledger@@
+#define JLOG(x) (x)
+#define XRPL_ASSERT(x,msg) ((void)0)
+#define SOMETIMES(x,msg) ((void)0)
+[[noreturn]] void invalid(){std::abort();}
+struct FlowException {TER code;};
+template<class E> [[noreturn]] void Throw(TER code,char const*) {throw E{code};}
+template<class E> [[noreturn]] void Throw(char const* msg) {throw E(msg);}
+namespace beast {
+using Zero=int;
+constexpr Zero kZero=0;
+struct Journal {
+    Journal debug() const{return {};}
+    Journal trace() const{return {};}
+    template<class T> Journal operator<<(T const&) const{return {};}
+};
+}
+struct Rate {U32 value;};
+@@parity@@
+struct STAmount {
+    U64 value;
+    static constexpr U64 kURateOne=(85ULL<<56)+1000000000000000ULL;
+};
+struct Quality {
+    U64 value_;
+    explicit Quality(U64 q=0):value_(q){}
+    @@compare@@
+};
+// Preserve the order of the two numeric inputs as a token. These are fixture
+// functions, not the release implementation of decimal composition.
+struct Pricing {
+    U32 behavior=0;
+    Opt lob,pool;
+    bool asked=false;
+    Opt target;
+};
+Pricing pricing{};
+U64 getRate(STAmount out,STAmount in){return (out.value<<32)|in.value;}
+Quality composedQuality(Quality fee,Quality offer){
+    if(pricing.behavior==1)throw std::overflow_error("quality composition");
+    if(pricing.behavior==2)throw std::runtime_error("quality composition");
+    auto out=fee.value_>>32,in=fee.value_&0xffffffff;
+    return Quality(offer.value_+(out==in?0:3*in+out));
+}
+struct QualityFunction {
+    struct CLOBLikeTag{};
+    bool constant;
+    Quality q;
+    QualityFunction(Quality a,CLOBLikeTag):constant(true),q(a){
+        if(pricing.behavior==3)throw std::overflow_error("constant");
+    }
+    explicit QualityFunction(Quality a):constant(false),q(a){
+        if(pricing.behavior==4)throw std::overflow_error("curve");
+    }
+    bool isConst()const{return constant;}
+    std::optional<Quality> quality()const{return q;}
+    void combine(QualityFunction const& other){
+        if(pricing.behavior==5)throw std::overflow_error("combination");
+        if(!constant||other.constant)invalid();
+        q.value_+=other.q.value_;
+        constant=false;
+    }
+};
+enum class StrandDirection{Forward};
+enum class DebtDirection {Issues,Redeems};
+enum class WaiveTransferFee {No,Yes};
+bool redeems(DebtDirection d){return d==DebtDirection::Redeems;}
+enum class FreezeHandling {IgnoreFreeze};
+enum class AuthHandling {IgnoreAuth};
+enum class AuthType {Legacy,WeakAuth};
+enum Feature {featureMPTokensV2,fixCleanup3_5_0,fixCleanup3_3_0};
+struct Rules {U32 bits;bool enabled(Feature f) const{return bits&(1u<<f);}};
+template<int K> struct Units {
+    using value_type=I64;
+    I64 v;
+    Units(I64 n=0):v(n){}
+    I64 value() const{return v;}
+    auto operator<=>(Units const&) const=default;
+};
+using XRPAmount=Units<0>;
+using IOUAmount=Units<1>;
+using MPTAmount=Units<2>;
+@@amounts@@
+@@ratio@@
+U64 ratio(U64 x,U64 n,U64 d,bool up) {
+    if(!d) return 0;
+    __int128 y=(__int128(x)*n+(up?d-1:0))/d;
+    if(y>INT64_MAX)throw std::overflow_error("fixture ratio");
+    return U64(y);
+}
+template<class T> T mulRatio(T amount,U32 num,U32 den,bool up) {
+    return T(ratio(amount.value(),num,den,up));
+}
+template<class T>T toAmount(STAmount x){return T(x.value);}
+constexpr bool isXRP(U32 id){return !id;}
+struct Issue {U32 currency,account;};
+@@issueEq@@
+struct TokenID {U32 issuer;};
+struct MPTIssue {
+    U32 sequence,issuer;
+    U32 getIssuer() const{return issuer;}
+    TokenID getMptID() const{return {issuer};}
+    bool operator==(MPTIssue const&) const=default;
+};
+struct Asset {
+    std::variant<Issue,MPTIssue> issue_;
+    template<class T>bool holds()const{return std::holds_alternative<T>(issue_);}
+    template<class T>T const& get()const{return std::get<T>(issue_);}
+    template<class F,class G>auto visit(F f,G g)const{
+        if(holds<Issue>())return f(get<Issue>());
+        return g(get<MPTIssue>());
+    }
+    U32 getIssuer()const{return holds<Issue>()?get<Issue>().account:get<MPTIssue>().issuer;}
+};
+@@assetEq@@
+@@consistent@@
+Asset asset(U32 n){
+    switch(n){
+        case 0:return {Issue{0,0}};
+        case 1:return {Issue{7,11}};
+        case 2:return {Issue{8,12}};
+        case 3:return {MPTIssue{7,13}};
+        case 4:return {MPTIssue{8,14}};
+        case 5:return {Issue{7,0}};
+        case 6:return {Issue{0,16}};
+        case 7:return {MPTIssue{9,0}};
+        default:invalid();
+    }
+}
+struct AssetSet {
+    std::vector<Asset> list;
+    U32 count(Asset const& a)const{return std::ranges::find(list,a)!=list.end();}
+    std::pair<int,bool> insert(Asset const& a){
+        if(count(a))return {0,false};
+        list.push_back(a);
+        return {0,true};
+    }
+};
+struct Book {Asset in,out;Opt domain;};
+struct Step {
+    std::optional<U32> direct;
+    bool book=false;
+    std::optional<U32> directStepSrcAcct()const{return direct;}
+    bool bookStepBook()const{return book;}
+};
+struct AMMContext {bool multi;bool multiPath()const{return multi;} U32 account()const{return 10;}};
+struct Key {
+    enum Type {Account,Trust,Amm} kind;
+    U32 who;
+};
+namespace keylet {
+Key account(U32 id){return {Key::Account,id};}
+Key trustLine(U32 a,U32,U32){return {Key::Trust,a};}
+Key amm(Asset const&,Asset const&){return {Key::Amm,0};}
+}
+enum Field {sfLPTokenBalance,sfAccount};
+struct SLE {
+    U32 flags;
+    bool isFlag(U32 bit) const{return flags&bit;}
+    int getFieldAmount(Field)const{return 1;}
+    U32 operator[](Field)const{return 20;}
+};
+struct Candidate {
+    U64 key=0,q=0,x=0,y=0,funds=0;
+    U32 owner=0,action=0;
+    bool unchanged=false,normalAuth=true,pristineAuth=true,sendIn=true,sendOut=true;
+};
+struct Next {Opt raw;U32 count;std::vector<U64> drops;std::optional<Candidate> offer;};
+struct Trace {
+    U64 key,x,y,sx,sy,gives;
+    U32 rateIn,rateOut;
+    bool limited;
+};
+struct Data {
+    Asset in,out;
+    U32 transferIn=QUALITY_ONE,transferOut=QUALITY_ONE;
+    TER tradeIn=0,tradeOut=0;
+    bool issuerIn=true,issuerOut=true,amm=false;
+    std::optional<SLE> line;
+    Opt maximum;
+    U64 available=0;
+    std::vector<Next> observations;
+    std::optional<Candidate> ammOffer;
+    Candidate current;
+    std::vector<Trace> calls;
+    bool asked=false;
+    Opt target;
+    std::set<U64> dropped;
+    U32 count=0;
+};
+Data z{};
+struct ReadView {
+    bool pristine;
+    Rules rule;
+    Rules const& rules()const{return rule;}
+    bool exists(Key k) const {
+        if(k.kind!=Key::Account)invalid();
+        return k.who==z.in.getIssuer()?z.issuerIn:z.issuerOut;
+    }
+    std::optional<SLE> read(Key k) const {
+        if(k.kind==Key::Amm)return z.amm?std::optional<SLE>{{0}}:std::nullopt;
+        if(k.kind!=Key::Trust)invalid();
+        return z.line;
+    }
+    U32 parentCloseTime() const{return 100;}
+};
+struct ApplyView:ReadView{};
+enum Flags {TapNone};
+struct Sandbox {Sandbox(ReadView const*,Flags){}};
+struct BookTip {
+    BookTip(Sandbox&,Book const&){}
+    bool step(beast::Journal){return pricing.lob.has_value();}
+    Quality quality()const{return Quality(pricing.lob.value());}
+};
+struct PaymentSandbox:ApplyView{};
+U32 getTradingFee(ReadView const&,SLE const&,U32){return 0;}
+Opt maxMPTAmount(ReadView const&,TokenID){return z.maximum;}
+Rate transferRate(ReadView const&,U32 a){return {a==z.in.getIssuer()?z.transferIn:z.transferOut};}
+Rate transferRate(ReadView const& v,TokenID token){return transferRate(v,token.issuer);}
+TER canTrade(ReadView const&,Asset const& a){return a==z.in?z.tradeIn:z.tradeOut;}
+TER canTransfer(ReadView const&,Asset const& a,U32 owner,U32 owner2){
+    if(owner!=owner2||owner!=z.current.owner)invalid();
+    return (a==z.in?z.current.sendIn:z.current.sendOut)?0:139;
+}
+TER requireAuth(ReadView const& v,Asset const& a,U32 owner,AuthType mode) {
+    if(owner!=z.current.owner||a!=z.in||a.holds<MPTIssue>()!=(mode==AuthType::WeakAuth)) invalid();
+    return (v.pristine?z.current.pristineAuth:z.current.normalAuth)?0:134;
+}
+STAmount accountFunds(ReadView const&,U32 issuer,Asset const& a,FreezeHandling,AuthHandling,beast::Journal){
+    if(a!=z.in||issuer!=a.getIssuer())invalid();
+    return {z.available};
+}
+struct StrandContext {
+    ReadView const& view;
+    U32 strandSrc=10,strandDst=20;
+    Asset strandDeliver;
+    bool isFirst=false,isDefaultPath=false,ownerPaysTransferFee=false;
+    Step const* prevStep=nullptr;
+    AMMContext& ammContext;
+    beast::Journal j;
+    Opt domainID;
+    std::optional<Quality> limitQuality;
+    mutable AssetSet seenBookOuts,seenDirectAssets[2];
+};
+
+template<class I,class O>struct OfferData {
+    Candidate c;
+    explicit OfferData(Candidate const& zc):c(zc){}
+    U32 const& owner()const{return c.owner;}
+    Quality quality()const{return Quality(c.q);}
+    Asset const& assetIn()const{return z.in;}
+    TAmounts<I,O> amount()const{return {I(c.x),O(c.y)};}
+    TAmounts<I,O> limitIn(TAmounts<I,O> const& a,I n,bool up)const {
+        return {n,O(ratio(a.out.value(),n.value(),a.in.value(),up))};
+    }
+    TAmounts<I,O> limitOut(TAmounts<I,O> const& a,O n,bool up)const {
+        return {I(ratio(a.in.value(),n.value(),a.out.value(),up)),n};
+    }
+};
+template<class I,class O>struct TOffer:OfferData<I,O> {
+    U32 accountID_;
+    Asset assetOut_;
+    explicit TOffer(Candidate const& c):OfferData<I,O>(c),accountID_(c.owner),assetOut_(z.out){}
+    Opt key()const{return this->c.key;}
+    @@clob@@
+};
+template<class I,class O>struct AMMOffer:OfferData<I,O> {
+    using OfferData<I,O>::OfferData;
+    Opt key()const{return {};}
+    QualityFunction getQualityFunc()const{return QualityFunction(this->quality());}
+    @@pool@@
+};
+template<class I,class O> struct AMMLiquidity {
+    AMMContext& context;
+    AMMLiquidity(ReadView const&,U32,U32,Asset const&,Asset const&,AMMContext& a,beast::Journal)
+        :context(a){}
+    bool multiPath()const{return context.multiPath();}
+    std::optional<AMMOffer<I,O>> getOffer(ReadView const&,std::optional<Quality> const& target)const{
+        pricing.asked=true;
+        if(target)pricing.target=target->value_;
+        if(!z.ammOffer)return {};
+        z.current=*z.ammOffer;
+        return AMMOffer<I,O>(*z.ammOffer);
+    }
+};
+template<class I,class O>struct FlowOfferStream {
+    @@counter@@
+    StepCounter& budget;
+    U32 pos=0;
+    std::set<U64> dropped;
+    std::optional<Quality> raw;
+    std::optional<TOffer<I,O>> selected;
+    FlowOfferStream(PaymentSandbox&,ApplyView&,Book const&,U32,StepCounter& counter,beast::Journal)
+       :budget(counter){}
+    ~FlowOfferStream(){z.dropped=dropped;z.count=budget.count();}
+    bool step(){
+        if(pos>=z.observations.size())return false;
+        auto const& obs=z.observations[pos++];
+        if(obs.raw)raw.emplace(*obs.raw);
+        dropped.insert(obs.drops.begin(),obs.drops.end());
+        while(budget.count()<obs.count)if(!budget.step())invalid();
+        if(!obs.offer)return false;
+        selected.emplace(*obs.offer);
+        return true;
+    }
+    auto rawTipQuality()const{return raw;}
+    TOffer<I,O>& tip(){
+        z.current=selected.value().c;
+        return *selected;
+    }
+    O ownerFunds()const{return O(selected.value().c.funds);}
+    bool ownerFundsUnchanged()const{return selected.value().c.unchanged;}
+    void permRmOffer(U64 k){dropped.insert(k);}
+    auto const& permToRemove()const{return dropped;}
+};
+struct Direction {
+    virtual DebtDirection debtDirection(ReadView const&,StrandDirection)const=0;
+};
+template<class TIn,class TOut,class TDerived>
+struct BookStep: Direction {
+    @@fields@@
+    @@ctor@@
+    virtual std::string logString() const=0;
+    std::string logStringImpl(char const* msg) const{return msg;}
+    @@debt@@
+    @@selection@@
+    std::pair<std::optional<Quality>,DebtDirection>
+    qualityUpperBound(ReadView const&,DebtDirection)const;
+    std::pair<std::optional<QualityFunction>,DebtDirection>
+    getQualityFunc(ReadView const&,DebtDirection)const;
+    @@method@@
+    TER check(StrandContext const&)const;
+    Rate rate(ReadView const&,Asset const&,AccountID const&)const;
+    bool checkMPTDEX(ReadView const&,AccountID const&)const;
+    std::optional<AMMOffer<TIn,TOut>> getAMMOffer(PaymentSandbox& view,
+                                                 std::optional<Quality> const& target)const{
+        z.asked=true;
+        if(target)z.target=target->value_;
+        return getAMMOffer(static_cast<ReadView const&>(view),target);
+    }
+};
+@@derived@@
+@@checks@@
+@@bound@@
+@@each@@
+
+struct Callback {
+    template<class T,class I,class O>
+    bool operator()(T& t,TAmounts<I,O> const& a,TAmounts<I,O> const& b,O gives,
+                    U32 ri,U32 ro,bool limited)const {
+        z.calls.push_back({t.key().value_or(0),U64(a.in.value()),U64(a.out.value()),
+                           U64(b.in.value()),U64(b.out.value()),U64(gives.value()),ri,ro,limited});
+        if(t.c.action==2)throw std::overflow_error("callback");
+        return t.c.action==1;
+    }
+};
+
+Candidate readOffer(U64 key){
+    Candidate a{};
+    a.key=key;
+    if(!(std::cin>>a.owner>>a.q>>a.x>>a.y>>a.funds>>a.unchanged>>a.normalAuth
+        >>a.pristineAuth>>a.sendIn>>a.sendOut>>a.action))invalid();
+    return a;
+}
+void printQuality(std::optional<Quality> const& q){
+    std::cout<<' '<<bool(q)<<' '<<(q?q->value_:0);
+}
+void previous(StrandContext& ctx,Step& before,U32 prev){
+    if(prev){
+        ctx.prevStep=&before;
+        if(prev==1)before.book=true;
+        if(prev>=3)before.direct=prev;
+    }
+}
+void check(){
+    U32 ik,ok,src,prev,line,seen;
+    bool first;
+    PaymentSandbox sb{};
+    if(!(std::cin>>ik>>ok>>src>>prev>>first>>sb.rule.bits>>z.issuerIn>>z.issuerOut
+        >>line>>z.tradeIn>>z.tradeOut>>seen))invalid();
+    z.in=asset(ik); z.out=asset(ok);
+    AMMContext amm{};
+    StrandContext ctx{sb,src,20,z.out,first,true,true,nullptr,amm};
+    Step before{};
+    previous(ctx,before,prev);
+    if(line)z.line=SLE{((line-1)&1?lsfLowNoRipple:0)|((line-1)&2?lsfHighNoRipple:0)};
+    if(seen&1)ctx.seenBookOuts.insert(z.out);
+    if(seen&2)ctx.seenDirectAssets[0].insert(z.out);
+    if(seen&4)ctx.seenDirectAssets[1].insert(z.out);
+    if(seen&8)ctx.seenDirectAssets[0].insert(z.in);
+    BookPaymentStep<IOUAmount,IOUAmount> step(ctx,z.in,z.out);
+    auto result=step.check(ctx);
+    std::cout<<0<<' '<<result<<' '<<ctx.seenBookOuts.count(z.out)
+             <<' '<<ctx.seenDirectAssets[0].count(z.in)<<' '<<ctx.seenDirectAssets[0].count(z.out)
+             <<' '<<ctx.seenDirectAssets[1].count(z.out);
+}
+template<class I,class O,class T>
+void policy(T const& step,StrandContext const& ctx,PaymentSandbox& sb, ApplyView& af){
+    bool pool;
+    if(!(std::cin>>pool))invalid();
+    auto a=readOffer(pool?0:1);
+    z.current=a;
+    typename FlowOfferStream<I,O>::StepCounter budget(1000,{});
+    FlowOfferStream<I,O> stream(sb,af,step.book_,100,budget,{});
+    std::optional<Quality> current{Quality(a.q)};
+    auto one=[&](auto const& offer){
+        auto self=step.limitSelfCrossQuality(ctx.strandSrc,ctx.strandDst,offer,current,stream,false);
+        auto quality=step.checkQualityThreshold(offer.quality());
+        auto target=step.qualityThreshold(offer.quality());
+        auto rates=offer.adjustRates(
+            step.getOfrInRate(ctx.prevStep,a.owner,z.transferIn),
+            step.getOfrOutRate(ctx.prevStep,a.owner,ctx.strandDst,z.transferOut));
+        std::cout<<1<<' '<<self<<' '<<quality;
+        printQuality(target);
+        std::cout<<' '<<rates.first<<' '<<rates.second
+            <<' '<<step.rate(sb,z.in,ctx.strandDst).value
+            <<' '<<step.rate(sb,z.out,ctx.strandDst).value
+            <<' '<<step.checkMPTDEX(sb,a.owner);
+    };
+    if(pool)one(AMMOffer<I,O>(a));else one(TOffer<I,O>(a));
+}
+template<class T>
+void each(T const& step,PaymentSandbox& sb,ApplyView& af,DebtDirection prevDir){
+    bool hasPool;
+    if(!(std::cin>>hasPool))invalid();
+    if(hasPool)z.ammOffer=readOffer(0);
+    U32 n;
+    if(!(std::cin>>n))invalid();
+    for(U32 i=0;i<n;++i){
+        Next obs{};
+        U64 raw,removed,key;
+        if(!(std::cin>>raw>>removed>>obs.count>>key))invalid();
+        if(raw)obs.raw=raw;
+        if(removed)obs.drops.push_back(removed);
+        if(key)obs.offer=readOffer(key);
+        z.observations.push_back(obs);
+    }
+    Callback cb;
+    bool threw=false;
+    try{
+        auto got=step.forEachOffer(sb,af,prevDir,cb);
+        if(got.first!=z.dropped||got.second!=z.count)invalid();
+    }catch(std::overflow_error const&){
+        threw=true;
+    }
+    std::cout<<2<<' '<<threw<<' '<<z.count<<' '<<z.dropped.size();
+    for(auto key:z.dropped)std::cout<<' '<<key;
+    std::cout<<' '<<z.asked;
+    if(z.asked)std::cout<<' '<<z.target.has_value()<<' '<<z.target.value_or(0);
+    std::cout<<' '<<z.calls.size();
+    for(auto const& c:z.calls)
+        std::cout<<' '<<c.key<<' '<<c.x<<' '<<c.y<<' '<<c.sx<<' '<<c.sy
+            <<' '<<c.gives<<' '<<c.rateIn<<' '<<c.rateOut<<' '<<c.limited;
+}
+template<class T>
+void qualityTest(T const& step,PaymentSandbox& sb,DebtDirection prev) {
+    U64 lob,amm;
+    if(!(std::cin>>lob>>amm>>pricing.behavior))invalid();
+    if(lob)pricing.lob=lob;
+    if(amm){
+        Candidate o{};
+        o.q=amm;o.owner=30;
+        z.ammOffer=o;
+    }
+    auto picked=step.tipOfferQuality(sb);
+    std::cout<<3<<' '<<pricing.asked<<' '<<pricing.target.has_value()<<' '<<pricing.target.value_or(0);
+    if(picked)std::cout<<' '<<(picked->second==T::OfferType::Amm?2:1)<<' '<<picked->first.value_;
+    else std::cout<<" 0 0";
+    try{
+        auto [bound,dir]=step.qualityUpperBound(sb,prev);
+        std::cout<<' '<<(bound?1:0)<<' '<<(bound?bound->value_:0)<<' '<<(dir==DebtDirection::Redeems);
+    }catch(std::overflow_error const&){std::cout<<" 3 0 0";}
+    catch(std::runtime_error const&){std::cout<<" 4 0 0";}
+    try{
+        auto [func,dir]=step.getQualityFunc(sb,prev);
+        int type=func?(func->constant?1:2):0;
+        std::cout<<' '<<type<<' '<<(func?func->q.value_:0)<<' '<<(dir==DebtDirection::Redeems);
+    }catch(std::overflow_error const&){std::cout<<" 3 0 0";}
+    catch(std::runtime_error const&){std::cout<<" 4 0 0";}
+}
+template<class I,class O>
+void typed(U32 mode,StrandContext& ctx,PaymentSandbox& sb,ApplyView& af,bool crossing,bool redeem){
+    auto run=[&](auto const& step){
+        if(mode==1)policy<I,O>(step,ctx,sb,af);
+        else if(mode==3)qualityTest(static_cast<BookStep<I,O,std::remove_cvref_t<decltype(step)>> const&>(step),sb,redeem?DebtDirection::Redeems:DebtDirection::Issues);
+        else each(step,sb,af,redeem?DebtDirection::Redeems:DebtDirection::Issues);
+    };
+    if(crossing)run(BookOfferCrossingStep<I,O>(ctx,z.in,z.out));
+    else run(BookPaymentStep<I,O>(ctx,z.in,z.out));
+}
+void execute(){
+    U32 mode;
+    if(!(std::cin>>mode))invalid();
+    if(!mode){check();return;}
+    PaymentSandbox sb{};
+    ApplyView af{}; af.pristine=true;
+    AMMContext amm{};
+    bool crossing,defaultPath,redeem,pays;
+    U32 src,dst,prev,ik,ok,deliver,domain;
+    U64 limit,maximum;
+    if(!(std::cin>>sb.rule.bits>>crossing>>defaultPath>>limit>>src>>dst>>z.amm>>amm.multi
+        >>prev>>ik>>ok>>deliver>>domain>>redeem>>pays>>z.transferIn>>z.transferOut
+        >>maximum>>z.available>>z.tradeIn>>z.tradeOut))invalid();
+    z.in=asset(ik);z.out=asset(ok);
+    if(maximum)z.maximum=maximum;
+    StrandContext ctx{sb,src,dst,asset(deliver),!prev,defaultPath,pays,nullptr,amm};
+    Step before{};
+    previous(ctx,before,prev);
+    if(domain)ctx.domainID=domain;
+    ctx.limitQuality.emplace(limit);
+    auto kind=[](U32 k){return k==0?0:(k<3?1:2);};
+    switch(kind(ik)*3+kind(ok)){
+        case 1:typed<XRPAmount,IOUAmount>(mode,ctx,sb,af,crossing,redeem);break;
+        case 2:typed<XRPAmount,MPTAmount>(mode,ctx,sb,af,crossing,redeem);break;
+        case 3:typed<IOUAmount,XRPAmount>(mode,ctx,sb,af,crossing,redeem);break;
+        case 4:typed<IOUAmount,IOUAmount>(mode,ctx,sb,af,crossing,redeem);break;
+        case 5:typed<IOUAmount,MPTAmount>(mode,ctx,sb,af,crossing,redeem);break;
+        case 6:typed<MPTAmount,XRPAmount>(mode,ctx,sb,af,crossing,redeem);break;
+        case 7:typed<MPTAmount,IOUAmount>(mode,ctx,sb,af,crossing,redeem);break;
+        case 8:typed<MPTAmount,MPTAmount>(mode,ctx,sb,af,crossing,redeem);break;
+        default: invalid();
+    }
+}
+}
+int main(){
+    unsigned group;
+    while(std::cin>>group){
+        xrpl::z={};xrpl::pricing={};
+        xrpl::execute();
+        std::cout<<'\n';
+    }
+}

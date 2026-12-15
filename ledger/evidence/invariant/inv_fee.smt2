@@ -1,0 +1,17 @@
+(set-logic QF_BV)
+; benchmark generated from python API
+(set-info :status unknown)
+(declare-fun auth () (_ BitVec 64))
+(declare-fun fee () (_ BitVec 64))
+(assert
+ (let ((?x90 (ite (and (bvsge fee (_ bv0 64)) (bvsgt (_ bv100000000000000000 64) fee) (bvsle fee auth)) (_ bv1 64) (_ bv0 64))))
+(let (($x49 (bvsle fee auth)))
+(let ((?x152 (ite $x49 (_ bv0 1) (_ bv1 1))))
+(let ((?x137 (concat (_ bv9223372036854775807 63) ?x152)))
+(let (($x141 (or (not (= ((_ extract 63 57) fee) (_ bv0 7))) (bvule (_ bv100000000000000000 57) ((_ extract 56 0) fee)))))
+(let ((?x142 (ite $x141 (_ bv18446744073709551615 64) (_ bv18446744073709551614 64))))
+(let ((?x156 (bvnot (bvor ?x142 ?x137))))
+(let (($x100 (or (and true (and (distinct ?x156 ?x90) true)))))
+(let (($x97 (not (or true))))
+(or $x97 $x100)))))))))))
+(check-sat)

@@ -1,0 +1,57 @@
+{
+  "cases": 2944,
+  "cases_sha256": "ac9a90e5f074c36d77757216f6ae7d14bcf6b01a36b9d318b9b38da3a95840b8",
+  "control_disagreements": {
+    "book_page": 1299,
+    "fee_boundary": 48,
+    "fee_floor": 272,
+    "hybrid_rate": 120,
+    "immediate_branch": 132,
+    "kill_branch": 196,
+    "reserve": 2,
+    "rollback": 8,
+    "round_down": 366,
+    "sell_flag": 425,
+    "skip_zero": 48
+  },
+  "different_open_rates": 120,
+  "flow_calls": 2818,
+  "groups": {
+    "directories": 108,
+    "early": 40,
+    "fee": 624,
+    "flags": 1024,
+    "flow": 210,
+    "hybrid": 224,
+    "reserve": 24,
+    "tick": 690
+  },
+  "hybrid_orders": 264,
+  "independent_charge_checks": 896,
+  "overflows": 240,
+  "placed": 1307,
+  "results_sha256": "d59ff8a7ce765fa2cea2226304054bd565f3aae921b1c266db67646a065022f9",
+  "rounding": {
+    "divide": 181,
+    "multiply": 181,
+    "no_rate": 2518,
+    "unchanged": 64
+  },
+  "sandbox": {
+    "cancel": 490,
+    "main": 2454
+  },
+  "status": {
+    "-192": 26,
+    "-195": 6,
+    "-395": 21,
+    "0": 2127,
+    "105": 30,
+    "121": 106,
+    "123": 2,
+    "134": 42,
+    "144": 44,
+    "148": 58,
+    "150": 482
+  }
+}

@@ -1,0 +1,17 @@
+# From path bytes to the payment engine
+
+[PathField](proofs/PathField.lean) models the [binary path reader](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/protocol/STPathSet.cpp#L108-L166), [constructor](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/STPathSet.h#L384-L405) and [writer](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/protocol/STPathSet.cpp#L259-L299). The input starts at a path field's contents and can contain a suffix belonging to later fields.
+
+## What a successful read establishes
+
+[PathBits](proofs/PathBits.lean) proves the layout of account and issuer values, 20-byte currencies and 24-byte MPT IDs. The nonzero element tag may select account, issuer and at most one of the two asset types. [PathScan](proofs/PathScan.lean) accounts for exact consumption including the final zero, with 255 marking a path boundary. [PathSplit](proofs/PathSplit.lean) proves an equivalence for raw reads. Success with a specified result and suffix holds exactly when the paths and their elements are nonempty and well formed, the values fit their widths, and the input is precisely the encoding followed by that suffix. Empty paths, missing terminals and truncated values cannot satisfy that characterization.
+
+[PathProof](proofs/PathProof.lean) proves injectivity of valid raw encodings and a different statement for the constructed values. Construction drops explicit all-zero account and issuer fields, while preserving an explicitly present zero currency. A successful parse passing the [local path check](PathSet.md) can be encoded and parsed again to the same constructed value. The original field bytes survive that operation exactly when construction left the raw value unchanged.
+
+[PathCompare](proofs/PathCompare.lean) models [element equality](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/STPathSet.h#L513-L518) under any deterministic [hash of the three value fields](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/protocol/STPathSet.cpp#L29-L62). The prefilter does not change equality. A missing asset and an explicit zero currency can give equal values and different encodings. The explicit field flags still matter for route admission. No cryptographic assumption is needed for that comparison.
+
+## Composing the checks
+
+[PathRoute](proofs/PathRoute.lean) proves that builder success requires the local nonzero test on every supplied element. It also characterizes a decoder followed by the local check and the [indexed route engine](RouteProof.md). [PathExamples](proofs/PathExamples.lean) includes all-zero account and issuer examples and a path containing account 84. The default and explicit routes deduplicate to one strand in the model. The composed result spends 44 token units to deliver 40 under the specified example ledger and service observations. Any trailing field bytes are returned intact.
+
+The [binary comparison](WirePathNative.md) exercises release parsing, construction and serialization. The [route comparison](PathNative.md) separately exercises construction of strands. This work does not parse arbitrary enclosing transactions or establish signature acceptance, resource bounds for C++ allocation, or full ledger execution. Rejection is represented by an absent parse result without distinguishing exception messages.

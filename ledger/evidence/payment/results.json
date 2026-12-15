@@ -1,0 +1,92 @@
+{
+  "elf_sha256": "f4de5144d5b473b833bf23f5500c50905f5615b5ab6a1c94d658a4c5fdb3516b",
+  "z3": "4.13.4",
+  "functions": {
+    "features": {
+      "start": "0x11258",
+      "instructions": 13,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "flag_mask": {
+      "start": "0x11230",
+      "instructions": 10,
+      "terminal_guards": 2,
+      "query_result": "unsat"
+    },
+    "flight": {
+      "start": "0x11000",
+      "instructions": 140,
+      "terminal_guards": 304,
+      "query_result": "unsat"
+    },
+    "claim": {
+      "start": "0x1128c",
+      "instructions": 121,
+      "terminal_guards": 423,
+      "query_result": "unsat"
+    },
+    "single": {
+      "start": "0x1167c",
+      "instructions": 13,
+      "terminal_guards": 2,
+      "query_result": "unsat"
+    },
+    "deposit": {
+      "start": "0x116b0",
+      "instructions": 26,
+      "terminal_guards": 8,
+      "query_result": "unsat"
+    },
+    "native_code": {
+      "start": "0x11470",
+      "instructions": 27,
+      "terminal_guards": 13,
+      "query_result": "unsat"
+    },
+    "native_src": {
+      "start": "0x114dc",
+      "instructions": 28,
+      "terminal_guards": 13,
+      "query_result": "unsat"
+    },
+    "native_dst": {
+      "start": "0x1154c",
+      "instructions": 28,
+      "terminal_guards": 13,
+      "query_result": "unsat"
+    },
+    "native_password": {
+      "start": "0x115bc",
+      "instructions": 30,
+      "terminal_guards": 21,
+      "query_result": "unsat"
+    },
+    "native_auth": {
+      "start": "0x11634",
+      "instructions": 18,
+      "terminal_guards": 13,
+      "query_result": "unsat"
+    }
+  },
+  "negative_controls": {
+    "single": {
+      "pc": "0x11690",
+      "original": "0xf3c00513",
+      "modified": "0xf3d00513",
+      "query_result": "sat"
+    },
+    "native_code": {
+      "pc": "0x11498",
+      "original": "0x6800513",
+      "modified": "0x6900513",
+      "query_result": "sat"
+    },
+    "native_dst": {
+      "pc": "0x11590",
+      "original": "0xd82533",
+      "modified": "0xc82533",
+      "query_result": "sat"
+    }
+  }
+}

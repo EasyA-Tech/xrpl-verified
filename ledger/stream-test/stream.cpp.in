@@ -1,0 +1,390 @@
+// This harness calls the pinned BookTip and OfferStream methods on small
+// ordered views. Fields and helper observations are generated offline.
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <compare>
+#include <cstdint>
+#include <cstdlib>
+#include <expected>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+namespace boost::container {template<class T> using flat_set=std::set<T>;}
+namespace boost::endian {
+std::uint64_t load_big_u64(unsigned char const* p) {
+    std::uint64_t r=0;
+    for(int i=0;i<8;++i) r=(r<<8)|p[i];
+    return r;
+}
+}
+namespace xrpl {
+using U64=std::uint64_t;
+using U32=std::uint32_t;
+using TER=int;
+using AccountID=U32;
+using NetClock=std::chrono::system_clock;
+@@ter@@
+@@success@@
+[[noreturn]] void invalid(){std::abort();}
+#define JLOG(x) (x)
+#define XRPL_ASSERT(x,msg) ((void)0)
+#define SOMETIMES(x,msg) ((void)0)
+namespace beast {
+struct Journal {
+    Journal debug() const{return {};}
+    Journal error() const{return {};}
+    Journal trace() const{return {};}
+    Journal warn() const{return {};}
+    template<class T> Journal operator<<(T const&) const {return {};}
+};
+using Zero=int;
+constexpr Zero kZero=0;
+}
+struct FlowException {
+    TER code;
+};
+template<class E> [[noreturn]] void Throw(TER t,char const*){throw E{t};}
+
+struct UInt256 {
+    std::array<unsigned char,32> value{};
+    constexpr UInt256(U64 n=0,U64 high=0){
+        for(int i=0;i<8;++i){
+            value[31-i]=n>>(i*8); value[23-i]=high>>(i*8);
+        }
+    }
+    // getQualityNext uses a 64-digit constant containing only zeros and one.
+    template<std::size_t N> explicit constexpr UInt256(char const (&text)[N]) {
+        static_assert(N==65);
+        for(int i=0;i<32;++i) value[i]=16*(text[2*i]-'0')+(text[2*i+1]-'0');
+    }
+    constexpr UInt256 operator+(UInt256 const& b) const {
+        UInt256 out;
+        unsigned carry=0;
+        for(int i=31;i>=0;--i){
+            carry+=value[i]+b.value[i];
+            out.value[i]=carry;
+            carry>>=8;
+        }
+        return out;
+    }
+    UInt256& operator--(){
+        for(int i=31;i>=0;--i) if(value[i]--) break;
+        return *this;
+    }
+    auto operator<=>(UInt256 const&) const=default;
+    unsigned char const* end() const{return value.data()+value.size();}
+    U64 low() const{return boost::endian::load_big_u64(end()-8);}
+    U64 upper() const{return boost::endian::load_big_u64(end()-16);}
+    void zero(){value.fill(0);}
+};
+using Opt=std::optional<UInt256>;
+using Keys=std::vector<UInt256>;
+@@indexes@@
+enum Feature {featureMPTokensV2,fixCleanup3_3_0,fixCleanup3_4_0,fixCleanup3_5_0};
+struct Rules {
+    U32 bits;
+    bool enabled(Feature f) const {return bits&(1U<<f);}
+};
+struct Issue {U32 side;};
+struct MPTIssue {U32 side;};
+struct Asset {
+    U32 kind=0,side=0;
+    AccountID getIssuer() const {return kind?10+side:0;}
+    template<class T> bool holds() const {return std::is_same_v<T,Issue>?kind!=2:kind==2;}
+    template<class T> T get() const {if(!holds<T>()) invalid();return T{side};}
+    bool operator==(Asset const&) const=default;
+};
+bool isXRP(Asset const& a){return a.kind==0;}
+bool isXRP(AccountID a){return a==0;}
+struct Book {Asset in,out; Opt domain;};
+UInt256 getBookBase(Book const&){return UInt256(0,1);}
+template<int Kind> struct Units {
+    int v;
+    Units(int n=0):v(n){}
+    static Units minPositiveAmount(){return {1};}
+    auto operator<=>(Units const&) const=default;
+    int signum() const{return (v>0)-(v<0);}
+};
+using XRPAmount=Units<0>;
+using IOUAmount=Units<1>;
+using MPTAmount=Units<2>;
+struct Number {
+    int v;
+    explicit Number(IOUAmount n):v(n.v){}
+    auto operator<=>(Number const&) const=default;
+};
+template<class T> concept StepAmount=true;
+template<class A,class B> concept ValidTaker=true;
+struct STAmount {
+    int v;
+    Asset a;
+    bool native() const{return isXRP(a);}
+    Asset const& asset() const{return a;}
+    template<class T> bool holds() const{return a.holds<T>();}
+};
+template<class T,class U>T toAmount(U const& a){return T(a.v);}
+template<class T>STAmount toSTAmount(T const& a,Asset asset){return {a.v,asset};}
+@@amounts@@
+
+enum Field {sfIndexes,sfIndexNext,sfExpiration,sfAccount,sfTakerPays,sfTakerGets,sfDomainID};
+struct Trial {
+    U64 q;
+    U32 child,state,self,expiry,domain,deep,member,authIn,authOut;
+    int p,g,funds,pristine,cp,cg;
+    U32 overflow;
+    U64 effective;
+    UInt256 id;
+    AccountID owner;
+    Asset pay,get;
+};
+struct SLE {
+    using pointer=std::shared_ptr<SLE>;
+    UInt256 id;
+    U64 next=0;
+    Keys keys;
+    Trial t{};
+    UInt256 removed;
+    UInt256 key() const{return id;}
+    Keys const& getFieldV256(Field) const{return keys;}
+    void setFieldV256(Field,Keys const& v){
+        if(keys.size()!=v.size()+1)invalid();
+        auto it=std::ranges::find_if(keys,[&](auto k){return std::ranges::find(v,k)==v.end();});
+        if(it==keys.end())invalid();
+        removed=*it;keys=v;
+    }
+    U64 getFieldU64(Field) const{return next;}
+    U32 operator[](Field f) const{if(f!=sfExpiration)invalid();return t.expiry;}
+    bool isFieldPresent(Field f) const{return f==sfExpiration?t.expiry!=0:t.domain!=0;}
+    UInt256 getFieldH256(Field f) const{if(f!=sfDomainID)invalid();return t.domain;}
+    AccountID getAccountID(Field) const{return t.owner;}
+    STAmount getFieldAmount(Field f) const{
+        return f==sfTakerPays?STAmount{t.p,t.pay}:STAmount{t.g,t.get};
+    }
+};
+Trial active{};
+struct Quality {
+    U64 value_=0;
+    explicit Quality(U64 n=0):value_(n){}
+    template<class I,class O> explicit Quality(TAmounts<I,O> const&):value_(active.effective){}
+    template<class I,class O> TAmounts<I,O> ceilOutStrict(TAmounts<I,O> const&,O limit,bool up) const {
+        if(up||limit.v!=active.funds||value_!=active.q)invalid();
+        if(active.overflow)throw std::overflow_error("supplied clip failure");
+        return {I(active.cp),O(active.cg)};
+    }
+    @@less@@
+};
+struct Keylet {enum Type {Account,Page,Offer} kind; UInt256 key;};
+namespace keylet {
+Keylet offer(UInt256 id){return {Keylet::Offer,id};}
+Keylet page(UInt256 k,U64 n=0){return {Keylet::Page,n?UInt256(k.low(),4):k};}
+Keylet account(U32 a){return {Keylet::Account,a};}
+}
+struct ReadView {
+    bool cancel=false;
+    Rules rule{};
+    bool has[2]{};
+    U32 pool[2]{};
+    Rules const& rules() const{return rule;}
+    bool exists(Keylet k) const{
+        if(k.kind!=Keylet::Account||k.key.low()<10||k.key.low()>11)invalid();
+        return has[k.key.low()-10];
+    }
+};
+struct ApplyView:ReadView {
+    std::set<UInt256> roots;
+    std::map<UInt256,SLE::pointer> pages,entries;
+    Keys erased,tried;
+    std::vector<std::pair<UInt256,UInt256>> changes;
+    Opt succ(UInt256 const& k,UInt256 const& last){
+        auto it=roots.upper_bound(k);
+        if(it==roots.end()||*it>=last)return {};
+        tried.push_back(*it);
+        return *it;
+    }
+    SLE::pointer makePage(UInt256 k){
+        if (!pages.contains(k)){
+            auto p=std::make_shared<SLE>();p->id=k;pages[k]=p;
+        }
+        return pages.at(k);
+    }
+    SLE::pointer peek(Keylet const& k) {
+        if(k.kind==Keylet::Page) {
+            return pages.contains(k.key)?pages.at(k.key):nullptr;
+        }
+        if(k.kind!=Keylet::Offer) invalid();
+        auto it=entries.find(k.key);
+        if(it==entries.end())return {};
+        active=it->second->t;
+        return it->second;
+    }
+    void update(SLE::pointer const& p) {
+        if(pages.at(p->id)!=p) invalid();
+        // The only update here is erasure of the first missing reference.
+        changes.emplace_back(p->id,p->removed);
+    }
+};
+TER offerDelete(ApplyView& view,SLE::pointer const& e,beast::Journal) {
+    auto it=view.entries.find(e->id);
+    if(it==view.entries.end()) invalid();
+    view.erased.push_back(e->id);
+    view.entries.erase(it);
+    for(auto& [k,p]:view.pages) std::erase(p->keys,e->id);
+    return tesSUCCESS;
+}
+@@dir@@
+@@tipH@@
+@@tip@@
+@@offerH@@
+enum class FreezeHandling {ZeroIfFrozen};
+enum class AuthHandling {ZeroIfUnauthorized};
+using Pool=std::expected<std::optional<std::pair<Asset,Asset>>,TER>;
+Pool getLPTokenPoolAssets(ReadView const& view,Issue i){
+    U32 code=view.pool[i.side];
+    if(code==0)return std::nullopt;
+    if(code==1)return std::unexpected(tecINTERNAL);
+    return std::pair{Asset{1,i.side},Asset{2,i.side}};
+}
+TER checkLPTokenAuthorization(ReadView const& v,AccountID owner,std::pair<Asset,Asset> const& pool) {
+    if(!v.cancel||owner!=active.owner)invalid();
+    return (pool.first.side==0?active.authIn:active.authOut)?int(tesSUCCESS):int(tecINTERNAL);
+}
+bool isDeepFrozen(ReadView const& v,AccountID owner,Asset const& a){
+    if(v.cancel||owner!=active.owner||active.pay!=a)invalid();
+    return active.deep;
+}
+namespace permissioned_dex {
+bool offerInDomain(ReadView const& v,UInt256 id,UInt256 domain,beast::Journal){
+    if(v.cancel||id!=active.id||domain.low()!=active.domain)invalid();
+    return active.member;
+}
+}
+STAmount issuerFundsToSelfIssue(ReadView const& v,MPTIssue i){
+    if(i.side!=1||active.owner!=active.get.getIssuer())invalid();
+    return {v.cancel?active.pristine:active.funds,active.get};
+}
+STAmount accountHolds(ReadView const& v,AccountID owner,Asset const& a,FreezeHandling,
+                      AuthHandling,beast::Journal){
+    if(owner!=active.owner||active.get!=a)invalid();
+    return {v.cancel?active.pristine:active.funds,a};
+}
+@@streamH@@
+@@stream@@
+
+struct Input {
+    U32 mode,limit,start;
+    Book book;
+    ApplyView normal,pristine;
+};
+void printKey(UInt256 k){std::cout<<' '<<k.upper()<<' '<<k.low();}
+template<class Range>
+void printKeys(Range const& keys) {
+    std::cout<<' '<<keys.size();
+    for(auto const& k:keys)std::cout<<' '<<k.low();
+}
+void printEdits(ApplyView const& v){
+    std::cout<<' '<<v.changes.size();
+    for(auto const& [d,k]:v.changes){
+        printKey(d); std::cout<<' '<<k.low();
+    }
+}
+void raw(Input& x){
+    BookTip cur(x.normal,x.book);
+    std::cout<<0;
+    for(U32 k=0;k<x.limit;++k){
+        x.normal.tried.clear();
+        x.normal.erased.clear();
+        auto ok=cur.step({});
+        std::cout<<' '<<ok;
+        printKey(cur.dir());
+        std::cout<<' '<<cur.index().low()<<' '<<bool(cur.entry())<<' '<<cur.quality().value_;
+        printKeys(x.normal.erased);
+        printKeys(x.normal.tried);
+    }
+}
+template<class I,class O>
+void stream(Input& x){
+    using Flow=FlowOfferStream<I,O>;
+    typename Flow::StepCounter counter(x.limit,{});
+    for(U32 i=0;i<x.start;++i) if(!counter.step()) invalid();
+    Flow it(x.normal,x.pristine,x.book,NetClock::time_point{NetClock::duration{100}},counter,{});
+    int status;
+    try { status=it.step()?1:0; }
+    catch(FlowException const& e){status=e.code;}
+    catch(std::overflow_error const&){status=-1;}
+    auto const& first=it.rawTipQuality();
+    std::cout<<1<<' '<<status<<' '<<counter.count()<<' '<<(first?first->value_:0);
+    if(status==1){
+        auto const& o=it.tip();
+        std::cout<<' '<<o.key()->low()<<' '<<o.quality().value_<<' '<<o.owner()
+                 <<' '<<o.amount().in.v<<' '<<o.amount().out.v<<' '<<it.ownerFunds().v;
+    }
+    printKeys(it.permToRemove());
+    printKeys(x.normal.erased);
+    printEdits(x.normal);printEdits(x.pristine);
+}
+int units(int x){return x==10?-1:x;}
+void execute(){
+    Input x{};
+    U32 bits,dom,ik,ok,n,issuerIn,issuerOut,poolIn,poolOut;
+    if(!(std::cin>>x.mode>>bits>>ik>>ok>>dom>>issuerIn>>issuerOut>>poolIn>>poolOut
+        >>x.limit>>x.start>>n)) invalid();
+    x.book.in=Asset{ik,0}; x.book.out=Asset{ok,1};
+    if(dom)x.book.domain=UInt256(dom);
+    x.pristine.cancel=true;
+    for(auto v:{&x.normal,&x.pristine}){
+        v->rule={bits};v->has[0]=issuerIn;v->has[1]=issuerOut;v->pool[0]=poolIn;v->pool[1]=poolOut;
+        // Deliberately supply roots outside both bounds.
+        v->roots.emplace(8,0);v->roots.emplace(0,2);v->roots.emplace(1,2);
+    }
+    for(U32 i=0;i<n;++i){
+        Trial t{};
+        if(!(std::cin>>t.q>>t.child>>t.state>>t.self>>t.expiry>>t.domain>>t.deep>>t.member
+             >>t.authIn>>t.authOut>>t.p>>t.g>>t.funds>>t.pristine>>t.cp>>t.cg
+             >>t.overflow>>t.effective)) invalid();
+        t.p=units(t.p);t.g=units(t.g);t.funds=units(t.funds);t.pristine=units(t.pristine);
+        t.cp=units(t.cp);t.cg=units(t.cg);
+        t.id=UInt256(1000-i);t.pay=x.book.in;t.get=x.book.out;
+        t.owner=t.self?t.get.getIssuer():100+i;
+        UInt256 root(t.q,1);
+        for(auto v:{&x.normal,&x.pristine}){
+            v->roots.insert(root);
+            if(t.state==3)continue;
+            auto page=v->makePage(root);
+            if(t.child){
+                page->next=1;
+                page=v->makePage(keylet::page(root,1).key);
+            }
+            if(t.state==2)continue;
+            page->keys.push_back(t.id);
+            if(t.state==0)continue;
+            auto ptr=std::make_shared<SLE>();
+            ptr->id=t.id;ptr->t=t;v->entries[t.id]=ptr;
+        }
+    }
+    if(x.mode==0)raw(x);
+    else switch(ik*3+ok){
+        case 1:stream<XRPAmount,IOUAmount>(x);break;
+        case 2:stream<XRPAmount,MPTAmount>(x);break;
+        case 3:stream<IOUAmount,XRPAmount>(x);break;
+        case 4:stream<IOUAmount,IOUAmount>(x);break;
+        case 5:stream<IOUAmount,MPTAmount>(x);break;
+        case 6:stream<MPTAmount,XRPAmount>(x);break;
+        case 7:stream<MPTAmount,IOUAmount>(x);break;
+        case 8:stream<MPTAmount,MPTAmount>(x);break;
+        default: invalid();
+    }
+    std::cout<<'\n';
+}
+}
+int main(){
+    unsigned group;
+    while(std::cin>>group)xrpl::execute();
+}

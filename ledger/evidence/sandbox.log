@@ -1,0 +1,40 @@
+{
+  "cases": 16845,
+  "cases_sha256": "90f565a8a9579ae4fa8869875fae6de16c090b869afcd30731888061f4596525",
+  "control_disagreements": {
+    "apply": 5620,
+    "credit": 972,
+    "debit": 288,
+    "holder": 270,
+    "issuer_hook": 3860,
+    "key": 2884,
+    "merge_holder": 1442,
+    "merge_iou": 1202,
+    "merge_mpt": 2514,
+    "merge_owner": 711,
+    "merge_self": 2550,
+    "min": 1340,
+    "orientation": 2385,
+    "owner": 2032,
+    "self": 672,
+    "self_hook": 8162,
+    "sponsored": 208,
+    "tie": 2093,
+    "xrp": 1116
+  },
+  "events": {
+    "hooks_changed_after_merges": 3264,
+    "merges": 19059,
+    "self_above_current": 9132,
+    "self_differs_issuer": 19072,
+    "snapshots": 35904
+  },
+  "groups": {
+    "bounds": 90,
+    "iou": 2592,
+    "mixed": 1875,
+    "mpt": 9216,
+    "owner": 3072
+  },
+  "results_sha256": "7cc5aaa559e32d4e8d8a3650ad742c5d44274594bb7f0d284dfc6eec72c8be11"
+}

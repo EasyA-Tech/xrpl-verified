@@ -1,0 +1,50 @@
+{
+  "elf_sha256": "69b7c365c4c9f32b28998eee416cb3bb803b518105246d456a9173312158f133",
+  "z3": "4.13.4",
+  "functions": {
+    "final_code": {
+      "start": "0x11000",
+      "instructions": 63,
+      "terminal_guards": 486,
+      "query_result": "unsat"
+    },
+    "applied": {
+      "start": "0x110fc",
+      "instructions": 53,
+      "terminal_guards": 278,
+      "query_result": "unsat"
+    },
+    "attempts": {
+      "start": "0x111d0",
+      "instructions": 50,
+      "terminal_guards": 174,
+      "query_result": "unsat"
+    },
+    "kind": {
+      "start": "0x113bc",
+      "instructions": 58,
+      "terminal_guards": 382,
+      "query_result": "unsat"
+    },
+    "metadata": {
+      "start": "0x114a4",
+      "instructions": 62,
+      "terminal_guards": 278,
+      "query_result": "unsat"
+    },
+    "burn": {
+      "start": "0x11298",
+      "instructions": 73,
+      "terminal_guards": 554,
+      "query_result": "unsat"
+    }
+  },
+  "negative_controls": {
+    "final_code": {
+      "pc": "0x110f4",
+      "original": "0xf4b00513",
+      "modified": "0xf4c00513",
+      "query_result": "sat"
+    }
+  }
+}

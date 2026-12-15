@@ -1,0 +1,17 @@
+(set-logic QF_BV)
+; benchmark generated from python API
+(set-info :status unknown)
+(declare-fun observation () (_ BitVec 64))
+(assert
+ (let ((?x27 ((_ extract 4 4) observation)))
+(let (($x28 (= ?x27 (_ bv1 1))))
+(let (($x30 (not $x28)))
+(let (($x26 (= ((_ extract 18 18) observation) (_ bv1 1))))
+(let (($x31 (and $x26 $x30)))
+(let ((?x63 (ite $x31 (_ bv1073610751 64) (_ bv1072758783 64))))
+(let (($x410 (= ?x27 (_ bv0 1))))
+(let (($x411 (and $x410 $x26)))
+(let (($x353 (or (and (not $x411) (and (distinct (_ bv1072758783 64) ?x63) true)) (and $x411 (and (distinct (_ bv1073610751 64) ?x63) true)))))
+(let (($x415 (not (or (not $x411) $x411))))
+(or $x415 $x353))))))))))))
+(check-sat)

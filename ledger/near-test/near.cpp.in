@@ -1,0 +1,48 @@
+// Offline adapter for the pinned PaySteps.cpp body and IOUAmount.h accessors.
+#include <algorithm>
+#include <bit>
+#include <cfenv>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+
+static_assert(std::numeric_limits<double>::is_iec559);
+static_assert(std::numeric_limits<double>::digits == 53);
+static_assert(std::bit_cast<std::uint64_t>(0.001) == 0x3f50624dd2f1a9fcULL);
+
+namespace xrpl {
+struct IOUAmount {
+@fields@
+    ExponentType exponent() const noexcept;
+    MantissaType mantissa() const noexcept;
+};
+
+@accessors@
+
+@function@
+
+@controls@
+}
+
+int main() {
+    using namespace xrpl;
+    if (std::fegetround() != FE_TONEAREST)
+        return 2;
+    IOUAmount x, y;
+    while (std::cin >> x.mantissa_ >> x.exponent_ >> y.mantissa_ >> y.exponent_) {
+        // Independent numerical probes leave the extracted function unchanged.
+        auto a = x.exponent() < y.exponent() ? x.mantissa() / 10 : x.mantissa();
+        auto b = y.exponent() < x.exponent() ? y.mantissa() / 10 : y.mantissa();
+        bool skip = (a == b || std::abs(x.exponent() - y.exponent()) > 1 || y.exponent() < -20);
+        double n = skip ? 0.0 : static_cast<double>(std::abs(a - b));
+        double d = skip ? 0.0 : static_cast<double>(std::max(std::abs(a), std::abs(b)));
+        double q = skip ? 0.0 : n / d;
+        std::cout << checkNear(x,y) << ' ' << std::bit_cast<std::uint64_t>(n)
+                  << ' ' << std::bit_cast<std::uint64_t>(d)
+                  << ' ' << std::bit_cast<std::uint64_t>(q)
+                  @calls@ << '\n';
+    }
+    return std::cin.eof() ? 0 : 3;
+}

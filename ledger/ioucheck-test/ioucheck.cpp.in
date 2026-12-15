@@ -1,0 +1,84 @@
+// The release uses the same __uint128_t type in Number on non-MSVC platforms.
+#include <algorithm>
+#include <array>
+#include <compare>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <vector>
+#define XRPL_ASSERT(b,msg) do{if(!(b))std::abort();}while(false)
+#define XRPL_ASSERT_PARTS(b,where,msg) XRPL_ASSERT(b,msg)
+namespace boost {
+namespace multiprecision {using uint128_t=__uint128_t;}
+template<class T> struct totally_ordered {
+    friend bool operator>(T const& a,T const& b){return b<a;}
+    friend bool operator>=(T const& a,T const& b){return !(a<b);}
+    friend bool operator<=(T const& a,T const& b){return !(b<a);}
+};
+template<class T> struct additive {
+    friend T operator+(T a,T const& b){return a+=b;}
+    friend T operator-(T a,T const& b){return a-=b;}
+};
+}
+namespace xrpl {
+namespace beast {struct Zero {};constexpr Zero kZero{};}
+template<class E> [[noreturn]] void Throw(std::string const& msg){throw E(msg);}
+[[noreturn]] void logicError(std::string const& msg){throw std::logic_error(msg);}
+}
+@@numberH@@
+@@number@@
+namespace xrpl {
+using I=std::int64_t;
+using U32=std::uint32_t;
+struct STAmount {
+@@constants@@
+};
+class IOUAmount;
+std::string to_string(IOUAmount const&);
+@@iouH@@
+@@iou@@
+void configure(unsigned s,unsigned r){
+    if(s>3||r>3)std::abort();
+    Number::setMantissaScale(MantissaRange::MantissaScale(s));
+    Number::setround(Number::RoundingMode(r));
+}
+template<class T>void emit(T v){std::cout<<' '<<v;}
+void amount(IOUAmount const& x){emit(x.mantissa());emit(x.exponent());}
+
+void row(unsigned op,unsigned s,unsigned r,I m,int e,I n,I k,bool up){
+    configure(s,r);
+    std::cout<<op;
+    try{
+        IOUAmount x(m,e);
+        if(op==3){
+            IOUAmount y(n,k);
+            emit(x.signum());emit(y.signum());emit(x<y);emit(x==y);amount(-x);
+        }else{
+            IOUAmount answer=x;
+            if(op==1)answer+=IOUAmount(n,k);
+            if(op==2)answer-=IOUAmount(n,k);
+            if(op==4)answer=mulRatio(x,U32(n),U32(k),up);
+            emit(0);amount(answer);
+        }
+    }catch(std::overflow_error const&){emit(2);}
+    catch(std::runtime_error const&){emit(1);}
+    std::cout<<'\n';
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);std::cin.tie(nullptr);
+    unsigned group,op,s,r;
+    xrpl::I m,n,k;int e;bool up;
+    while(std::cin>>group>>op>>s>>r>>m>>e>>n>>k>>up)xrpl::row(op,s,r,m,e,n,k,up);
+    if(!std::cin.eof())return 1;
+}

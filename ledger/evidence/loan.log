@@ -1,0 +1,8 @@
+{
+  "cases": 10860,
+  "cases_sha256": "11635a0bddfbc9f592c6abbeb5c641155bf8aecae60f85d4e600b50e0a7ad954",
+  "control_disagreements": 557,
+  "passed": 5946,
+  "rejected": 4914,
+  "verdict_sha256": "219a981f037715815fd87deee522ab8cfc2186689d679a8ab50f4f6102a23487"
+}

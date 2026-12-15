@@ -1,0 +1,262 @@
+// Context adapters for the decision code imported by payment.py.
+// Each packed bit represents a named observation. No network or storage.
+#include <xrpl/protocol/TER.h>
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+
+using namespace xrpl;
+using U = uint64_t;
+using I = int64_t;
+/*@flags*/
+#define JLOG(...) Sink()
+#undef XRPL_ASSERT
+#define XRPL_ASSERT(...)
+struct Sink { template<class T> Sink& operator<<(T const&) {return *this;} };
+template<class T> int to_string(T const&) {return 0;}
+namespace beast { constexpr int kZero=0; }
+namespace jss { struct { int cStr() const {return 0;} } DeliverMin; }
+namespace checks {
+enum Id { sfAccount, sfDestination, sfAmount, sfSendMax, sfPaths, sfCredentialIDs, sfDomainID,
+          sfDeliverMin, sfDestinationTag, sfOwner };
+enum Feature {featureCredentials=0, featurePermissionedDEX=1, featureSponsor=2,
+              featureMPTokensV1=3, featureMPTokensV2=4, fixCleanup3_2_0=5, fixCleanup3_5_0=6,
+              fixCleanup3_4_0=7, featureBatchV1_1=8};
+constexpr bool bit(U x,unsigned i){return (x>>i)&1;}
+struct Rules {U w; bool enabled(Feature f) const {return bit(w,f);}};
+using AccountID=unsigned;
+struct MPTIssue {};
+// Abstract observations on the destination, maximum source and minimum amounts.
+// The source amount is already resolved if SendMax is absent.
+struct Asset {
+    U w; unsigned id;
+    bool native() const {return bit(w,id==0?9:10);}
+    bool operator!=(Asset other) const {return bit(w,id==2||other.id==2?11:12);}
+};
+struct Bad {
+    bool v2;
+    bool operator==(Asset x) const {return bit(x.w,(v2?13:15)+x.id);}
+};
+Bad badAsset(){return {true};}
+Bad badCurrency(){return {false};}
+bool equalTokens(Asset a,Asset b){return bit(a.w,17);}
+struct STAmount {
+    U w=0;unsigned id=0;
+    Asset asset() const{return {w,id};}
+    bool native() const{return asset().native();}
+    template<class> bool holds() const{return bit(w,18+id);}
+    bool operator<=(int) const{return bit(w,20+id);}
+    bool operator>(STAmount const&) const{return bit(w,23);}
+    bool operator<(STAmount const&) const{return bit(w,24);}
+    int getFullText() const{return 0;}
+};
+bool isLegalNet(STAmount x){return bit(x.w,25+x.id);}
+template<class T> struct Opt {
+    bool present;T value;
+    explicit operator bool() const{return present;}
+    T operator*() const{return value;}
+    T value_or(T d) const{return present?value:d;}
+};
+STAmount getMaxSourceAmount(AccountID,STAmount x,Opt<STAmount>){return {x.w,1};}
+struct STPath {unsigned n; unsigned size() const{return n;}};
+struct STPathSet {
+    U w; unsigned count; STPath longest;
+    unsigned size() const{return count;}
+    STPath const* begin() const{return &longest;}
+    STPath const* end() const{return &longest+1;}
+};
+bool isCanonical(STPathSet x){return bit(x.w,28);}
+template<Id N> struct Field{};
+template<Id N> struct OptionalField{};
+template<Id N> OptionalField<N> operator~(Field<N>){return {};}
+namespace fields {
+constexpr Field<sfDomainID> domain{};
+constexpr Field<sfDeliverMin> minimum{};
+constexpr Field<sfSendMax> maximum{};
+constexpr Field<sfAmount> amount{};
+}
+struct Tx {
+    U w;unsigned flags;int error; unsigned count,longest;
+    bool isFlag(unsigned f) const{return flags&f;}
+    bool isFieldPresent(Id f) const{
+        return f==sfPaths?bit(w,29):f==sfCredentialIDs?bit(w,30):bit(w,31);}
+    bool isFieldPresent(Field<sfDomainID>) const{return bit(w,32);}
+    bool isFieldPresent(Field<sfSendMax>) const{return bit(w,33);}
+    STAmount getFieldAmount(Field<sfAmount>) const{return {w,0};}
+    AccountID getAccountID(Id f) const{
+        return f==sfAccount?1:bit(w,34)?0:bit(w,35)?1:2;}
+    AccountID operator[](Id f) const{return getAccountID(f);}
+    STAmount operator[](Field<sfAmount>) const{return {w,0};}
+    unsigned operator[](Field<sfDomainID>) const{return !bit(w,36);}
+    Opt<STAmount> operator[](OptionalField<sfSendMax>) const{return {bit(w,33),{w,1}};}
+    Opt<STAmount> operator[](OptionalField<sfDeliverMin>) const{return {bit(w,37),{w,2}};}
+    Opt<unsigned> operator[](OptionalField<sfDomainID>) const{return {bit(w,32),!bit(w,36)};}
+    STPathSet getFieldPathSet(Id) const{return {w,count,{longest}};}
+};
+namespace keylet {int account(AccountID){return 0;} int permissionedDomain(unsigned){return 1;}}
+struct Row {
+    U w;int key;
+    explicit operator bool() const{return bit(w,38+key);}
+    Row const* operator->() const{return this;}
+    bool isFlag(unsigned) const{return bit(w,40);}
+    AccountID getAccountID(Id) const{return bit(w,41)?1:bit(w,42)?2:3;}
+};
+struct View {
+    U w;int a,b;
+    struct Fees {STAmount reserve;};
+    Fees fees() const{return {{w,3}};}
+    bool open() const{return bit(w,43);}
+    Row read(int k) const{return {w,k};}
+    Rules rules() const{return {w};}
+};
+namespace credentials {
+NotTEC checkFields(Tx t,Rules,int){return NotTEC::fromInt(t.error);}
+TER valid(Tx t,View,AccountID,int){return TER::fromInt(t.error);}
+TER validDomain(View v,unsigned,AccountID a){return TER::fromInt(a==1?v.a:v.b);}
+}
+namespace permissioned_dex {
+bool accountInDomain(View v,AccountID a,unsigned){return bit(v.w,a==1?44:45);}
+}
+struct PreflightContext {Tx tx;Rules rules;int j;};
+struct PreclaimContext {Tx tx;View view;bool parentBatchId;int j;};
+struct Payment {
+    /*@limits*/
+    static bool checkExtraFeatures(PreflightContext const&);
+    static unsigned getFlagsMask(PreflightContext const&);
+    static NotTEC preflight(PreflightContext const&);
+    static TER preclaim(PreclaimContext const&);
+};
+#define sfSendMax fields::maximum
+#define sfDomainID fields::domain
+#define sfDeliverMin fields::minimum
+#define sfAmount fields::amount
+/*@flight*/
+#pragma clang attribute push (__attribute__((always_inline)), apply_to = function)
+/*@claim*/
+#pragma clang attribute pop
+#undef sfAmount
+#undef sfDomainID
+#undef sfDeliverMin
+#undef sfSendMax
+extern "C" int flight(U w,unsigned flags,int cred){
+    return TERtoInt(Payment::preflight({{w,flags,cred,0,0},{w},0}));
+}
+extern "C" unsigned flag_mask(U w){return Payment::getFlagsMask({{w,0,0,0,0},{w},0});}
+extern "C" bool features(U w){return Payment::checkExtraFeatures({{w,0,0,0,0},{w},0});}
+extern "C" int claim(U w,unsigned flags,int cred,unsigned paths,unsigned longest,int a,int b){
+    return TERtoInt(Payment::preclaim({{w,flags,cred,paths,longest},{w,a,b},bit(w,46),0}));
+}
+}
+namespace direct {
+using XRPAmount=I;
+constexpr int sfBalance=0, sfFee=1;
+using checks::bit;
+struct Amount {
+    I x;
+    I xrp() const{return x;}
+    bool operator>(I y) const{return x>y;}
+    Amount operator+(Amount y) const{return {x+y.x};}
+    Amount operator-(Amount y) const{return {x-y.x};}
+};
+struct Entry {
+    I drops;U flags;
+    bool isFlag(unsigned f)const{return flags&f;}
+    void clearFlag(unsigned f){flags&=~U(f);}
+    Amount getFieldAmount(int) const{return {drops};}
+    void setFieldAmount(int,Amount a){drops=a.x;}
+};
+struct Tx {
+    U w;I fee;
+    int getFeePayerID() const{return bit(w,0)?1:2;}
+    Amount getFieldAmount(int)const{return {fee};}
+};
+struct Ledger {
+    Entry src,dst;
+    U w; I reserve,base;bool called;
+    Entry* peek(int){return bit(w,1)?&src:nullptr;}
+    struct Fees{I reserve;};
+    Fees fees()const{return {base};}
+};
+struct Context {Tx tx;Ledger& ledger;int journal;Ledger& view(){return ledger;}};
+I accountReserve(Ledger& l,Entry*,int){return l.reserve;}
+bool isPseudoAccount(Entry* p){return bit(p->flags,2);}
+namespace keylet {int account(int a){return a;}}
+TER verifyDepositPreauth(Tx,Ledger& l,int,int,Entry*,int){
+    l.called=true;return TER::fromInt(static_cast<int>(l.w>>32));
+}
+struct Payment {
+    Context ctx_;I preFeeBalance_;int accountID_=1,dstAccountID=2,j_=0;
+    Ledger& view(){return ctx_.view();}
+    TER execute(Amount dstAmount,Entry* sleDst){
+        /*@native*/
+    }
+};
+template<unsigned what> inline __attribute__((always_inline)) I outcome(
+    I before,I src,I dst,I amount,I reserve,I fee,I base,U w){
+    Ledger state{{src,0},{dst,w},w,reserve,base,false};
+    Payment payment{{{w,fee},state,0},before};
+    int r=TERtoInt(payment.execute({amount},&state.dst));
+    if constexpr(what==0)return r;
+    if constexpr(what==1)return state.src.drops;
+    if constexpr(what==2)return state.dst.drops;
+    if constexpr(what==3)return state.dst.isFlag(lsfPasswordSpent);
+    if constexpr(what==4)return state.called;
+}
+#define PROJECT(name, n) extern "C" I name(I before,I src,I dst,I amount,I reserve,I fee,I base,U w){ \
+    return outcome<n>(before,src,dst,amount,reserve,fee,base,w);}
+PROJECT(native_code,0)
+PROJECT(native_src,1)
+PROJECT(native_dst,2)
+PROJECT(native_password,3)
+PROJECT(native_auth,4)
+}
+namespace gates {
+using checks::bit;
+using AccountID=unsigned;
+constexpr int sfCredentialIDs=1,sfRegularKey=2;
+struct STTx {
+    U w;
+    bool isFieldPresent(int)const{return bit(w,0);}
+    int getFieldV256(int)const{return 0;}
+};
+struct ReadView {U w; int cleanupResult,credentialResult;};
+using ApplyView=ReadView;
+struct SLE {
+    using ConstRef=SLE const*;
+    using const_pointer=SLE const*;
+    U w;
+    unsigned getFlags()const{return w;}
+    bool isFlag(unsigned f)const{return getFlags()&f;}
+    std::optional<AccountID> operator[](int)const{
+        if(!bit(w,2))return std::nullopt;
+        return bit(w,3)?1:2;
+    }
+};
+namespace beast {using Journal=int;}
+bool DepositPreauthEntryR(AccountID,AccountID,ReadView v){return bit(v.w,1);}
+struct Cleanup {
+    ReadView v;
+    bool has_value()const{return v.cleanupResult==0;}
+    TER error()const{return TER::fromInt(v.cleanupResult);}
+    bool operator*()const{return bit(v.w,4);}
+};
+namespace credentials {
+TER authorizedDepositPreauth(ReadView v,int,AccountID){return TER::fromInt(v.credentialResult);}
+Cleanup removeExpired(ReadView v,int,int){return {v};}
+}
+struct Transactor {
+    static NotTEC checkSingleSign(ReadView const&,AccountID const&,AccountID const&,
+                                  SLE::const_pointer,int);
+};
+/*@deposit*/
+/*@single*/
+extern "C" int single(U w){
+    SLE entry{w};
+    return TERtoInt(Transactor::checkSingleSign({w,0,0},1,bit(w,5)?1:3,&entry,0));
+}
+extern "C" int deposit(U w,int cleanup,int credentials){
+    SLE entry{w};
+    ApplyView view{w,cleanup,credentials};
+    return TERtoInt(verifyDepositPreauth({w},view,1,bit(w,5)?1:2,bit(w,6)?&entry:nullptr,0));
+}
+}

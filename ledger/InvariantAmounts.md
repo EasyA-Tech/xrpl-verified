@@ -1,0 +1,60 @@
+# Offer, escrow and MPToken amount checks
+
+This proof follows the ordered [state-table callbacks](StateTable.md) for two protocol finalizers in rippled 3.5.0. It characterizes their results for any finite list of observed entries. It also connects both predicates to the [generated return expressions](proofs/GuardTerms.lean) for the compiled scalar adapters.
+
+**An offer may have a zero side under these checks. An XRP escrow must have strictly positive drops below the genesis supply under the fixed rules.** Both visitors inspect original and terminal rows, including the final in-memory payload on deletion. MPToken issuance and holding tests inspect terminal rows only.
+
+## Which entries are checked?
+
+[InvariantAmounts.rows](proofs/InvariantAmounts.lean) pairs each existing `InvariantCleanup.Event` with additional fields read by ledger key. `rows_eq` and `edits_eq` prove that dropping the extra data recovers [the original events and changes](proofs/InvariantView.lean) in the same order. `member_iff` links these pairs to individual active table cells for every successful history. `GuardEscrow.same_calls` preserves this order when the unchanged accounting frame grows.
+
+The ledger types come from the old and terminal tags used in [the accounting model](InvariantAccounting.md). Native escrow amounts come directly from the XRP projection. The extra observations supply offer sides, non-native escrow details and the MPToken fields absent from that projection. A missing prior entry contributes no test. Each deletion still has a terminal entry, as specified by [ApplyStateTable::visit](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/ledger/ApplyStateTable.cpp#L83-L110).
+
+| Selected row | Field test |
+| --- | --- |
+| [Offer, 111](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/detail/ledger_entries.macro#L226-L236) | Both TakerPays and TakerGets are nonnegative. At least one is non-native. |
+| [Escrow, 117](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/detail/ledger_entries.macro#L335-L345), XRP | The amount is greater than zero and strictly below [10¹⁷ drops](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/SystemParameters.h#L28-L33). |
+| Escrow, IOU | The amount is positive and its [160-bit currency](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/UintTypes.h#L39-L42) differs from the [reserved XRP-like currency code](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/protocol/UintTypes.cpp#L112-L117). |
+| Escrow, MPToken | The amount is positive and at most [2⁶³ − 1](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/Protocol.h#L297-L301). |
+| [MPTokenIssuance, 126](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/detail/ledger_entries.macro#L401-L410) | OutstandingAmount and any LockedAmount must fit the nonnegative signed range. LockedAmount must also be at most OutstandingAmount. |
+| [MPToken, 127](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/detail/ledger_entries.macro#L427-L433) | MPTAmount and any LockedAmount must each fit the nonnegative signed range. This visitor imposes no relative ordering on these two fields. |
+
+The table shows the complete per-row conditions for these two finalizers with `fixCleanup3_1_3` enabled. Other checks may impose additional requirements.
+
+## The ordered folds
+
+[Both visitors start with a clear error flag](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/tx/invariants/InvariantCheck.h#L278-L311). [NoBadOffers](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/invariants/InvariantCheck.cpp#L286-L323) combines results using Boolean OR. `offers_iff` gives an exact characterization on old and terminal offers. `offers_witness` identifies rejection with existence of a failing side pair. `offers_perm` proves independence of callback order, and `offers_on_keys` lifts the result to the keyed journal.
+
+[InvariantEscrow](proofs/InvariantEscrow.lean) models [NoZeroEscrow](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/invariants/InvariantCheck.cpp#L327-L427). It distinguishes the [two update rules](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/invariants/InvariantCheck.cpp#L375-L409).
+
+- With the fix, `fixed_iff` proves that acceptance is equivalent to `Good` on every row. `fixed_perm` and `fixed_append` prove order and concatenation laws. `issued_signed` and `holding_signed` recover the numerical bounds.
+- In the earlier mode, an issuance with a present LockedAmount assigns the comparison result to the flag. `last_assignment` and `legacy_iff` characterize the exact final verdict. Without an assignment every row must pass. Otherwise the last assignment must report LockedAmount at most OutstandingAmount, and every subsequent row must pass. `after_assignment` proves this for arbitrary entering state. `qualification_when_checked` makes the additional prefix and assignment-row obligations explicit when deriving an all-rows result.
+- `fixed_implies_legacy` proves acceptance in the earlier mode whenever the fixed pass accepts. `no_overwrite` proves equality on lists with no assignment. `no_rules` follows the [default of the feature query](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/protocol/Rules.cpp#L198-L205) for a missing transaction rules object, which the caller of this query sets to true. With a rules snapshot supplied, [Activation.enabled](proofs/Activation.lean) uses the preset and ledger sets. No live activation status is assumed.
+
+## Amount conversion and optional fields
+
+`signum_iff` follows the [STAmount sign computation](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/STAmount.h#L521-L527) used in [comparisons with zero](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/beast/utility/Zero.h#L55-L97). Zero mantissa has zero sign. A nonzero IOU's [decimal exponent](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/protocol/STAmount.cpp#L799-L814) affects magnitude while preserving sign. IOU sign comparisons therefore require no conversion to drops.
+
+The [STAmount conversion methods](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/protocol/STAmount.cpp#L272-L315) act on canonical integral amounts. `Token.mpt` uses a 63-bit unsigned magnitude and a sign, matching the [integral canonicalization bound](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/protocol/STAmount.cpp#L832-L866). `mpt_signed` proves the exact result of widening and optionally negating this magnitude at [signed 64-bit width](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/MPTAmount.h#L19-L28). The upper test is retained in the visitor and follows from the representation. `mpt_qualified` relates that test plus strict positivity to the [common amount predicate](proofs/CommonFlight.lean) and nonzero mantissa.
+
+The ledger's [unsigned integer fields](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/detail/sfields.macro#L155-L163) range over **all 64-bit patterns**. `checkAmount` models the conversion to a signed parameter, conversion back to unsigned for the upper comparison, and the signed negative test. `unsigned_roundtrip`, `checked_iff` and `checked_msb` prove that rejection is precisely a set top bit. The issuance comparison between outstanding and locked uses their original unsigned values.
+
+An absent MPTAmount reads as zero via [default field access](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/STObject.h#L1070-L1100). A missing LockedAmount uses [optional field access](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/STObject.h#L1102-L1128) and skips the comparison. A present zero lock still enters the comparison branch.
+
+## Connection to the machine contracts
+
+[GuardOffers](proofs/GuardOffers.lean) uses signed representatives −1 and 0 to preserve the negative test and passes both native flags. Its finalizer theorem proves the word-level fold equals `offers` for every list.
+
+[GuardEscrow](proofs/GuardEscrow.lean) proves the connection to `GuardTerms.escrow_check` for either incoming error flag and both amendment settings. The [scalar wrapper](machine/guards.cpp.in) returns one on success. The next visitor's error flag is therefore the comparison of this return word with zero. `returns` proves the exact word, `steps` proves the next flag, and `finalizers` composes the equivalence over any list.
+
+The [contract inputs](machine/check_guards.py) pack the ledger type into bits 0–15. For escrow, bits 16–20 encode native, MPToken, reserved currency, presence of a lock and missing prior record. Old tags have no lock bit set. New tags have no absence bit set. `packed_nat` and `unpack` prove the packing arithmetic, all five selectors and zero high bits. `packed_result` and `packed_fold` give the same return and state transition after decoding those tag words. The type selector uses [GuardLines.encode](proofs/GuardLines.lean) with a zero sentinel for out-of-range mathematical tags. Real tags must be faithfully observed.
+
+IOUs use signum as their signed scalar. Integral escrow amounts use the signed value. Issuance and holding records use the original unsigned field words. `width_iff` states exactly which native escrow amounts must fit signed 64 bits for this encoding. `rows_width` reduces the requirement for a ready view to terminal XRP escrow payloads on deletion, since the existing accounting bounds cover original entries and live amounts. `callbacks` proves equality with the typed check under this premise. `fixed_pass` derives sufficient widths from fixed-mode typed acceptance itself. `selected_range` proves that, after a successful fixed-mode word check with these assumptions, each key satisfies the strict XRP escrow range condition in the applied view exactly when that key satisfied it in the base. This includes unchanged keys.
+
+For an entire application, [GuardMachine](proofs/GuardMachine.lean) uses `finalizers` separately for the original candidate and the two possible retries. Its substitution result requires sufficient widths for all three candidates. `chosen_width` handles just the retained candidate. The fixed-mode pass there supplies the escrow bounds directly. In the earlier mode the theorem asks separately for the retained deletion amounts to fit.
+
+`word_edges` and `escrow_edges` check the sign boundary, optional and default values, equality at the issuance limit, native cap endpoints, the reserved currency and the MPToken maximum.
+
+## Scope
+
+The Lean proofs begin with typed, faithfully projected observations. They assume successful access to required fields, correct asset variants, canonical integral amounts, consistent signed values and type tags, a fixed rule snapshot during the walk, and normal completion of the C++ calls. Placeholder defaults in `Fields` are suitable for unused observations only. The proofs do not derive those observations from complete serialized ledger entries or verify parser failures, C++ object lifetimes, exchange execution or escrow authorization. The adapter comparison covers the generated formulas under the separate symbolic execution and compiler assumptions. It does not verify a deployed validator.

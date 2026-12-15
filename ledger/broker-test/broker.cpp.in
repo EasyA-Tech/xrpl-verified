@@ -1,0 +1,211 @@
+// Typed adapters for finite, synthetic ValidLoanBroker callback lists.
+// No network, storage or cryptographic code. Local IDs are small integers.
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <map>
+#include <optional>
+#include <vector>
+
+namespace xrpl {
+using Int = long long;
+struct Null {
+    template<class T> Null& operator<<(T const&) { return *this; }
+};
+#define JLOG(...) Null{}
+namespace beast {
+struct Journal {};
+constexpr int kZero = 0;
+}
+using TER = int;
+using XRPAmount = int;
+constexpr int ltACCOUNT_ROOT = 97, ltLOAN_BROKER = 136, ltRIPPLE_STATE = 114, ltMPTOKEN = 127;
+constexpr int featureLendingProtocolV1_1 = 1, featureLendingProtocolV1_2 = 2, fixCleanup3_1_3 = 4;
+constexpr std::uint32_t lsfLoanBrokerPrivate = 0x10000;
+constexpr int ttLOAN_BROKER_DELETE = 75;
+
+struct STTx { Int type; Int getTxnType() const { return type; } };
+enum class FreezeHandling { IgnoreFreeze };
+enum class AuthHandling { IgnoreAuth };
+struct Number { enum class RoundingMode { TowardsZero }; };
+struct Asset { Int kind; };
+
+struct Field {
+    int code;
+    struct Opt { int code; };
+    Opt operator~() const { return {code}; }
+};
+constexpr Field sfAccount{0}, sfLoanSequence{1}, sfLoanBrokerID{2}, sfOwnerCount{3},
+    sfDebtTotal{4}, sfCoverAvailable{5}, sfDomainID{6}, sfVaultID{7}, sfAsset{8},
+    sfIndexNext{9}, sfIndexPrevious{10}, sfIndexes{11};
+struct Limit { Int issuer; Int getIssuer() const { return issuer; } };
+constexpr Limit sfLowLimit{1}, sfHighLimit{3};
+struct Keys {
+    std::vector<Int> entries;
+    std::size_t size() const { return entries.size(); }
+    auto const& value() const { return entries; }
+};
+struct SLE {
+    using ConstRef = SLE const*;
+    int type = ltLOAN_BROKER;
+    Int id = 0;
+    std::uint32_t flags = 0;
+    std::array<Int,12> fields{};
+    Keys indexes;
+    int scale = 0;
+    int getType() const { return type; }
+    bool isFlag(std::uint32_t f) const { return (flags & f) != 0; }
+    std::uint32_t getFlags() const { return flags; }
+    Int key() const { return id; }
+    Int& at(Field f) { return fields[f.code]; }
+    Int at(Field f) const { return fields[f.code]; }
+    Limit at(Limit l) const { return l; }
+    bool isFieldPresent(Field f) const { return at(f) != -1; }
+    std::optional<Int> at(Field::Opt f) const {
+        Int const n = fields[f.code];
+        return n == -1 ? std::nullopt : std::optional<Int>{n};
+    }
+    Keys getFieldV256(Field) const { return indexes; }
+};
+struct Key { int kind; Int id; };
+namespace keylet {
+Key account(Int id) { return {0,id}; }
+Key vault(Int id) { return {1,id}; }
+Key loanBroker(Int id) { return {2,id}; }
+Key ownerDir(Int id) { return {3,id}; }
+Key unchecked(Int id) { return {4,id}; }
+}
+struct ReadView {
+    Int mode, live, links, directory, balance;
+    SLE low, high, broker, vault, oldVault, root, target;
+    auto const& rules() const { return *this; }
+    bool enabled(int f) const { return (mode & f) != 0; }
+    SLE::ConstRef read(Key key) const {
+        if (key.kind == 0) {
+            if (key.id == 1 && (links & 1)) return &low;
+            if (key.id == 3 && (links & 4)) return &high;
+        }
+        if (key.kind == 1) {
+            if (key.id == 7 && (live & 2)) return &vault;
+            if (key.id == 6 && (live & 4)) return &oldVault;
+        }
+        if (key.kind == 2 && key.id == 0 && (live & 1)) return &broker;
+        if (key.kind == 3 && key.id == 1 && directory) return &root;
+        if (key.kind == 4 && key.id == 4 && directory >= 7) return &target;
+        return nullptr;
+    }
+};
+
+// Simple values in the fixture's common unit. One MPT unit or one XRP drop
+// is one tick. The IOU grid spacing is 1, 10, or 100 ticks.
+int getVaultScale(SLE::ConstRef v) { return v->scale; }
+Int roundToAsset(Asset a, Int n, int scale, Number::RoundingMode) {
+    if (a.kind == 0 || a.kind == 3) return n;
+    Int const spacing = scale == -1 ? 1 : (scale == 0 ? 10 : 100);
+    return n / spacing * spacing;
+}
+Int accountHolds(ReadView const& v, Int a, Int asset, FreezeHandling, AuthHandling, beast::Journal) {
+    if (a != 1) std::abort();
+    if (asset == 0) {
+        if (!(v.links & 1)) return 0;
+        return std::max<Int>(0, v.balance - ((v.links & 2) ? 0 : 2));
+    }
+    if (asset == 3) return (v.mode & 8) && v.balance > 0 ? v.balance-1 : v.balance;
+    return asset == 1 ? v.balance : -v.balance;
+}
+
+struct ValidLoanBroker {
+    struct BrokerInfo { SLE::ConstRef brokerBefore = nullptr, brokerAfter = nullptr; };
+    std::map<Int,BrokerInfo> brokers_;
+    SLE::ConstRef deletedBroker_ = nullptr;
+    bool multipleBrokerDeletions_ = false;
+    std::vector<SLE::ConstRef> lines_, mpts_;
+    static bool goodZeroDirectory(ReadView const&, SLE::ConstRef, beast::Journal const&);
+    void visitEntry(bool, SLE::ConstRef, SLE::ConstRef);
+    bool finalize(STTx const&, TER, XRPAmount const, ReadView const&, beast::Journal const&);
+};
+
+@@METHODS@@
+
+bool test(std::array<Int,19> const& p) {
+    ReadView v{};
+    v.mode = p[0];
+    v.live = p[4];
+    v.links = p[5];
+    v.directory = p[7];
+    v.balance = p[15];
+    v.low.type = v.high.type = ltACCOUNT_ROOT;
+    v.low.at(sfLoanBrokerID) = p[5] & 2 ? 0 : -1;
+    v.high.at(sfLoanBrokerID) = p[5] & 8 ? 0 : -1;
+    v.oldVault.at(sfAsset) = v.vault.at(sfAsset) = p[6];
+    constexpr int scales[] = {0, 1, -1, 1, -1};
+    v.oldVault.scale = scales[p[18]];
+    v.root.at(sfIndexPrevious) = p[7] == 3 ? 1 : (p[7] == 2 ? 0 : -1);
+    v.root.at(sfIndexNext) = p[7] == 4 ? 1 : (p[7] == 2 ? 0 : -1);
+    if (p[7] == 5) v.root.indexes.entries = {4,5};
+    if (p[7] > 5) v.root.indexes.entries = {4};
+    v.target.type = p[7] == 8 ? ltRIPPLE_STATE : (p[7] == 9 ? ltMPTOKEN : 97);
+    SLE old, b;
+    old.at(sfVaultID) = 6;
+    b.at(sfVaultID) = 7;
+    b.at(sfAccount) = 1;
+    old.at(sfLoanSequence) = p[8];
+    b.at(sfLoanSequence) = p[9];
+    old.at(sfOwnerCount) = p[10];
+    b.at(sfOwnerCount) = p[11];
+    old.at(sfDebtTotal) = p[12];
+    b.at(sfDebtTotal) = p[13];
+    b.at(sfCoverAvailable) = p[14];
+    b.flags = static_cast<std::uint32_t>(p[16]);
+    b.at(sfDomainID) = p[17];
+    v.broker = b;
+    SLE bad = b, line, token, named, blank, other = b;
+    bad.at(sfDebtTotal) = -1;
+    line.type = ltRIPPLE_STATE;
+    token.type = ltMPTOKEN;
+    token.at(sfAccount) = 1;
+    named.type = blank.type = ltACCOUNT_ROOT;
+    named.at(sfLoanBrokerID) = 0;
+    blank.at(sfLoanBrokerID) = -1;
+    other.id = 1;
+    ValidLoanBroker inv;
+    auto visit = [&](SLE const& obj, bool erased = false) {
+        inv.visitEntry(erased, &obj, &obj);
+    };
+    auto write = [&] { inv.visitEntry(false, &old, &b); };
+    switch (p[3]) {
+      case 0: write(); break;
+      case 1: inv.visitEntry(false, nullptr, &b); break;
+      case 2: inv.visitEntry(true, &old, &b); break;
+      case 3: inv.visitEntry(true, &old, &b); inv.visitEntry(true, &old, &other); break;
+      case 4: visit(named); break;
+      case 5: visit(line); break;
+      case 6: visit(token); break;
+      case 7: visit(line, true); break;
+      case 8: visit(token, true); break;
+      case 9: visit(named); write(); break;
+      case 10: write(); visit(named); break;
+      case 11: visit(bad); write(); break;
+      case 12: write(); visit(bad); break;
+      case 13: visit(blank); break;
+      case 14: visit(named, true); break;
+      case 15: break;
+      case 16: visit(line); write(); visit(token); break;
+      case 17: inv.visitEntry(true, &old, &blank); break;
+      case 18: visit(other); visit(named); break;
+      default: std::abort();
+    }
+    return inv.finalize(STTx{p[1]}, p[2], 0, v, beast::Journal{});
+}
+}
+
+int main() {
+    std::array<xrpl::Int,19> p;
+    while (std::cin >> p[0]) {
+        for (int i=1; i<19; ++i)
+            if (!(std::cin >> p[i])) return 1;
+        std::cout << xrpl::test(p) << '\n';
+    }
+}

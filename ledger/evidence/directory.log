@@ -1,0 +1,36 @@
+{
+  "cases_sha256": "9c0063b69c2be4f9be4326a2c5af516f94fc050ad2518301bbc6093ce3150aae",
+  "control_disagreements": {
+    "capacity": 896,
+    "empty_return": 9,
+    "growth_link": 624,
+    "legacy": 48,
+    "order": 2992,
+    "retention": 2,
+    "unlink": 119,
+    "word": 48
+  },
+  "multi_step": 48,
+  "operations": 15759,
+  "outcomes": {
+    "book_added": 2304,
+    "book_created_child": 368,
+    "book_created_root": 24,
+    "book_duplicate": 352,
+    "book_full": 128,
+    "empty_erased": 9,
+    "empty_false": 170,
+    "empty_retained": 32,
+    "owner_added": 2304,
+    "owner_created_child": 368,
+    "owner_created_root": 24,
+    "owner_duplicate": 352,
+    "owner_full": 128,
+    "remove_deleted_root": 16,
+    "remove_miss": 2976,
+    "remove_retained_pages": 6033,
+    "remove_unlinked": 171
+  },
+  "results_sha256": "78b79951b1ba4b57a25912e6086cce0039fc18c17be237163351d934f8d2cf63",
+  "traces": 13487
+}

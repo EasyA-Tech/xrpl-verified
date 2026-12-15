@@ -1,0 +1,60 @@
+{
+  "cancel_attempts": {
+    "-195": 933,
+    "0": 3733,
+    "999": 204
+  },
+  "cancel_success": 3733,
+  "cases": 7091,
+  "cases_sha256": "e9d5702b536ca0b3a7ad8b1d659e2f9de241086e3a85effd0f31262e7171080d",
+  "control_disagreements": {
+    "balance_cap": 368,
+    "buy_remainder": 2398,
+    "cancel_sweep": 3686,
+    "iou_overflow": 92,
+    "issuer": 32,
+    "mpt_overflow": 92,
+    "partial": 640,
+    "passive": 776,
+    "reply_status": 1681,
+    "sell_fee": 326,
+    "sell_limit": 870,
+    "success_only": 2224,
+    "via_xrp": 4963
+  },
+  "different_drop_lists": 3444,
+  "flow_requests": {
+    "buy": 4559,
+    "direct_only": 1792,
+    "sell": 2196,
+    "with_xrp": 4963
+  },
+  "groups": {
+    "exceptions": 440,
+    "funding": 720,
+    "policy": 1280,
+    "residual": 2160,
+    "stale": 1979,
+    "threshold": 512
+  },
+  "no_request": 336,
+  "non_success_replies": 2225,
+  "passive_wrap": 40,
+  "primary_attempts": {
+    "-195": 1389,
+    "0": 3549,
+    "999": 340
+  },
+  "primary_success": 3549,
+  "residual": {
+    "empty": 568,
+    "other": 3234,
+    "unchanged": 3289
+  },
+  "results_sha256": "c055eea606f2eb7e8c9f17d73bb5e7884373c18ad4355f28773d01eea427c8aa",
+  "status": {
+    "0": 5563,
+    "103": 128,
+    "144": 1400
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "cases": 16688,
+  "cases_sha256": "eb009a400d7675dee0fadc77922936867d753b3d208839d9fabd8d4fb8f6a518",
+  "control_disagreements": {
+    "curve": 384,
+    "debug_check": 24,
+    "debug_funds": 1862,
+    "direct": 78,
+    "distance": 118,
+    "dry": 487,
+    "expiry": 311,
+    "failed_inactive": 121,
+    "fold": 4109,
+    "forward_match": 46,
+    "input_cap": 117,
+    "integral": 40,
+    "loss": 11,
+    "order": 1992,
+    "prior_gate": 311,
+    "reset_current": 974,
+    "reset_funds": 1094,
+    "resume": 1245,
+    "retry_match": 34,
+    "singleton": 501,
+    "tail": 736,
+    "tie_limit": 1527
+  },
+  "groups": {
+    "activation": 4776,
+    "bounds": 1608,
+    "debug": 216,
+    "fold": 936,
+    "prior": 3456,
+    "resume": 2144,
+    "reverse": 2112,
+    "round": 1440
+  },
+  "limits": {
+    "reduced_output": 770,
+    "unchanged_output": 1606,
+    "upper_absent": 426
+  },
+  "modes": {
+    "activate": 4776,
+    "debug": 3148,
+    "normal": 2932,
+    "prior": 3456,
+    "quality": 2376
+  },
+  "prior": {
+    "affected": 311
+  },
+  "rank": {
+    "first_count": 8304,
+    "first_empty": 414,
+    "second_count": 3590,
+    "second_empty": 2282
+  },
+  "results_sha256": "0eb01f1b370113ffbbdbda46a2b8dcc6e54144ee185a3b97c440e5ca7b79757c",
+  "single": {
+    "direct": 156,
+    "empty": 192,
+    "forward": 9092,
+    "inactive": 1085,
+    "input_cap": 2056,
+    "overflow": 523,
+    "removal_ids": 33284,
+    "reverse": 21024,
+    "reverse_retry": 2276,
+    "success": 3378,
+    "validate": 6838,
+    "with_removals": 5732
+  }
+}

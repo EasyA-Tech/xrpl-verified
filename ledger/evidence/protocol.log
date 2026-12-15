@@ -1,0 +1,688 @@
+0 1000 false false false [] applied 0 burn 2 sender 78 receiver 20
+0 1000 true false false [] applied 145 burn 2 sender 98 receiver -1
+0 1000 true true false [] exclude -181
+0 1000 false false true [] dry 0 burn 0
+0 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+0 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+0 1001 true true false [ValidNewAccountRoot] exclude -181
+0 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+1 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+1 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+1 1000 true true false [ValidNewAccountRoot] exclude -181
+1 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+1 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+1 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+1 1001 true true false [ValidNewAccountRoot] exclude -181
+1 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+2 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+2 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+2 1000 true true false [ValidNewAccountRoot] exclude -181
+2 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+2 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+2 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+2 1001 true true false [ValidNewAccountRoot] exclude -181
+2 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+3 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+3 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+3 1000 true true false [ValidNewAccountRoot] exclude -181
+3 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+3 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+3 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+3 1001 true true false [ValidNewAccountRoot] exclude -181
+3 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+4 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+4 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+4 1000 true true false [ValidNewAccountRoot] exclude -181
+4 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+4 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+4 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+4 1001 true true false [ValidNewAccountRoot] exclude -181
+4 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+5 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+5 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+5 1000 true true false [ValidNewAccountRoot] exclude -181
+5 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+5 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+5 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+5 1001 true true false [ValidNewAccountRoot] exclude -181
+5 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+7 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+7 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+7 1000 true true false [ValidNewAccountRoot] exclude -181
+7 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+7 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+7 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+7 1001 true true false [ValidNewAccountRoot] exclude -181
+7 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+8 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+8 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+8 1000 true true false [ValidNewAccountRoot] exclude -181
+8 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+8 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+8 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+8 1001 true true false [ValidNewAccountRoot] exclude -181
+8 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+10 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+10 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+10 1000 true true false [ValidNewAccountRoot] exclude -181
+10 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+10 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+10 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+10 1001 true true false [ValidNewAccountRoot] exclude -181
+10 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+12 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+12 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+12 1000 true true false [ValidNewAccountRoot] exclude -181
+12 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+12 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+12 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+12 1001 true true false [ValidNewAccountRoot] exclude -181
+12 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+13 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+13 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+13 1000 true true false [ValidNewAccountRoot] exclude -181
+13 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+13 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+13 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+13 1001 true true false [ValidNewAccountRoot] exclude -181
+13 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+14 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+14 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+14 1000 true true false [ValidNewAccountRoot] exclude -181
+14 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+14 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+14 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+14 1001 true true false [ValidNewAccountRoot] exclude -181
+14 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+15 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+15 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+15 1000 true true false [ValidNewAccountRoot] exclude -181
+15 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+15 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+15 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+15 1001 true true false [ValidNewAccountRoot] exclude -181
+15 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+16 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+16 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+16 1000 true true false [ValidNewAccountRoot] exclude -181
+16 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+16 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+16 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+16 1001 true true false [ValidNewAccountRoot] exclude -181
+16 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+17 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+17 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+17 1000 true true false [ValidNewAccountRoot] exclude -181
+17 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+17 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+17 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+17 1001 true true false [ValidNewAccountRoot] exclude -181
+17 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+18 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+18 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+18 1000 true true false [ValidNewAccountRoot] exclude -181
+18 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+18 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+18 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+18 1001 true true false [ValidNewAccountRoot] exclude -181
+18 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+19 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+19 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+19 1000 true true false [ValidNewAccountRoot] exclude -181
+19 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+19 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+19 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+19 1001 true true false [ValidNewAccountRoot] exclude -181
+19 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+20 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+20 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+20 1000 true true false [ValidNewAccountRoot] exclude -181
+20 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+20 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+20 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+20 1001 true true false [ValidNewAccountRoot] exclude -181
+20 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+21 1000 false false false [AccountRootsNotDeleted,ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+21 1000 true false false [AccountRootsNotDeleted,ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+21 1000 true true false [AccountRootsNotDeleted,ValidNewAccountRoot] exclude -181
+21 1000 false false true [AccountRootsNotDeleted,ValidNewAccountRoot] dry 147 burn 0
+21 1001 false false false [AccountRootsNotDeleted,ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+21 1001 true false false [AccountRootsNotDeleted,ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+21 1001 true true false [AccountRootsNotDeleted,ValidNewAccountRoot] exclude -181
+21 1001 false false true [AccountRootsNotDeleted,ValidNewAccountRoot] dry 147 burn 0
+25 1000 false false false [ValidNewAccountRoot,NFTokenCountTracking] applied 147 burn 2 sender 98 receiver -1
+25 1000 true false false [ValidNewAccountRoot,NFTokenCountTracking] applied 145 burn 2 sender 98 receiver -1
+25 1000 true true false [ValidNewAccountRoot,NFTokenCountTracking] exclude -181
+25 1000 false false true [ValidNewAccountRoot,NFTokenCountTracking] dry 147 burn 0
+25 1001 false false false [ValidNewAccountRoot,NFTokenCountTracking] applied 147 burn 2 sender 98 receiver -1
+25 1001 true false false [ValidNewAccountRoot,NFTokenCountTracking] applied 145 burn 2 sender 98 receiver -1
+25 1001 true true false [ValidNewAccountRoot,NFTokenCountTracking] exclude -181
+25 1001 false false true [ValidNewAccountRoot,NFTokenCountTracking] dry 147 burn 0
+26 1000 false false false [ValidNewAccountRoot,NFTokenCountTracking] applied 147 burn 2 sender 98 receiver -1
+26 1000 true false false [ValidNewAccountRoot,NFTokenCountTracking] applied 145 burn 2 sender 98 receiver -1
+26 1000 true true false [ValidNewAccountRoot,NFTokenCountTracking] exclude -181
+26 1000 false false true [ValidNewAccountRoot,NFTokenCountTracking] dry 147 burn 0
+26 1001 false false false [ValidNewAccountRoot,NFTokenCountTracking] applied 147 burn 2 sender 98 receiver -1
+26 1001 true false false [ValidNewAccountRoot,NFTokenCountTracking] applied 145 burn 2 sender 98 receiver -1
+26 1001 true true false [ValidNewAccountRoot,NFTokenCountTracking] exclude -181
+26 1001 false false true [ValidNewAccountRoot,NFTokenCountTracking] dry 147 burn 0
+27 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+27 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+27 1000 true true false [ValidNewAccountRoot] exclude -181
+27 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+27 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+27 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+27 1001 true true false [ValidNewAccountRoot] exclude -181
+27 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+28 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+28 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+28 1000 true true false [ValidNewAccountRoot] exclude -181
+28 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+28 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+28 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+28 1001 true true false [ValidNewAccountRoot] exclude -181
+28 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+29 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+29 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+29 1000 true true false [ValidNewAccountRoot] exclude -181
+29 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+29 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+29 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+29 1001 true true false [ValidNewAccountRoot] exclude -181
+29 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+30 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+30 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+30 1000 true true false [ValidNewAccountRoot] exclude -181
+30 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+30 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+30 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+30 1001 true true false [ValidNewAccountRoot] exclude -181
+30 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+31 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+31 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+31 1000 true true false [ValidNewAccountRoot] exclude -181
+31 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+31 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+31 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+31 1001 true true false [ValidNewAccountRoot] exclude -181
+31 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+35 1000 false false false [ValidAMM] applied 147 burn 2 sender 98 receiver -1
+35 1000 true false false [ValidAMM] applied 145 burn 2 sender 98 receiver -1
+35 1000 true true false [ValidAMM] exclude -181
+35 1000 false false true [ValidAMM] dry 147 burn 0
+35 1001 false false false [ValidNewAccountRoot,ValidAMM] applied 147 burn 2 sender 98 receiver -1
+35 1001 true false false [ValidNewAccountRoot,ValidAMM] applied 145 burn 2 sender 98 receiver -1
+35 1001 true true false [ValidNewAccountRoot,ValidAMM] exclude -181
+35 1001 false false true [ValidNewAccountRoot,ValidAMM] dry 147 burn 0
+36 1000 false false false [ValidNewAccountRoot,ValidAMM] applied 147 burn 2 sender 98 receiver -1
+36 1000 true false false [ValidNewAccountRoot,ValidAMM] applied 145 burn 2 sender 98 receiver -1
+36 1000 true true false [ValidNewAccountRoot,ValidAMM] exclude -181
+36 1000 false false true [ValidNewAccountRoot,ValidAMM] dry 147 burn 0
+36 1001 false false false [ValidNewAccountRoot,ValidAMM] applied 147 burn 2 sender 98 receiver -1
+36 1001 true false false [ValidNewAccountRoot,ValidAMM] applied 145 burn 2 sender 98 receiver -1
+36 1001 true true false [ValidNewAccountRoot,ValidAMM] exclude -181
+36 1001 false false true [ValidNewAccountRoot,ValidAMM] dry 147 burn 0
+37 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+37 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+37 1000 true true false [ValidNewAccountRoot] exclude -181
+37 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+37 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+37 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+37 1001 true true false [ValidNewAccountRoot] exclude -181
+37 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+38 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+38 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+38 1000 true true false [ValidNewAccountRoot] exclude -181
+38 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+38 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+38 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+38 1001 true true false [ValidNewAccountRoot] exclude -181
+38 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+39 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+39 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+39 1000 true true false [ValidNewAccountRoot] exclude -181
+39 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+39 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+39 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+39 1001 true true false [ValidNewAccountRoot] exclude -181
+39 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+40 1000 false false false [AccountRootsNotDeleted,ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+40 1000 true false false [AccountRootsNotDeleted,ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+40 1000 true true false [AccountRootsNotDeleted,ValidNewAccountRoot] exclude -181
+40 1000 false false true [AccountRootsNotDeleted,ValidNewAccountRoot] dry 147 burn 0
+40 1001 false false false [AccountRootsNotDeleted,ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+40 1001 true false false [AccountRootsNotDeleted,ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+40 1001 true true false [AccountRootsNotDeleted,ValidNewAccountRoot] exclude -181
+40 1001 false false true [AccountRootsNotDeleted,ValidNewAccountRoot] dry 147 burn 0
+41 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+41 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+41 1000 true true false [ValidNewAccountRoot] exclude -181
+41 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+41 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+41 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+41 1001 true true false [ValidNewAccountRoot] exclude -181
+41 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+42 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+42 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+42 1000 true true false [ValidNewAccountRoot] exclude -181
+42 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+42 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+42 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+42 1001 true true false [ValidNewAccountRoot] exclude -181
+42 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+43 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+43 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+43 1000 true true false [ValidNewAccountRoot] exclude -181
+43 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+43 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+43 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+43 1001 true true false [ValidNewAccountRoot] exclude -181
+43 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+44 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+44 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+44 1000 true true false [ValidNewAccountRoot] exclude -181
+44 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+44 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+44 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+44 1001 true true false [ValidNewAccountRoot] exclude -181
+44 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+45 1000 false false false [] applied 0 burn 2 sender 78 receiver 20
+45 1000 true false false [] applied 145 burn 2 sender 98 receiver -1
+45 1000 true true false [] exclude -181
+45 1000 false false true [] dry 0 burn 0
+45 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+45 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+45 1001 true true false [ValidNewAccountRoot] exclude -181
+45 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+46 1000 false false false [] applied 0 burn 2 sender 78 receiver 20
+46 1000 true false false [] applied 145 burn 2 sender 98 receiver -1
+46 1000 true true false [] exclude -181
+46 1000 false false true [] dry 0 burn 0
+46 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+46 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+46 1001 true true false [ValidNewAccountRoot] exclude -181
+46 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+47 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+47 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+47 1000 true true false [ValidNewAccountRoot] exclude -181
+47 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+47 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+47 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+47 1001 true true false [ValidNewAccountRoot] exclude -181
+47 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+48 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+48 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+48 1000 true true false [ValidNewAccountRoot] exclude -181
+48 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+48 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+48 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+48 1001 true true false [ValidNewAccountRoot] exclude -181
+48 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+49 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+49 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+49 1000 true true false [ValidNewAccountRoot] exclude -181
+49 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+49 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+49 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+49 1001 true true false [ValidNewAccountRoot] exclude -181
+49 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+50 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+50 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+50 1000 true true false [ValidNewAccountRoot] exclude -181
+50 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+50 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+50 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+50 1001 true true false [ValidNewAccountRoot] exclude -181
+50 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+51 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+51 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+51 1000 true true false [ValidNewAccountRoot] exclude -181
+51 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+51 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+51 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+51 1001 true true false [ValidNewAccountRoot] exclude -181
+51 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+52 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+52 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+52 1000 true true false [ValidNewAccountRoot] exclude -181
+52 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+52 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+52 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+52 1001 true true false [ValidNewAccountRoot] exclude -181
+52 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+53 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+53 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+53 1000 true true false [ValidNewAccountRoot] exclude -181
+53 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+53 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+53 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+53 1001 true true false [ValidNewAccountRoot] exclude -181
+53 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+54 1000 false false false [ValidNewAccountRoot,ValidMPTIssuance] applied 147 burn 2 sender 98 receiver -1
+54 1000 true false false [ValidNewAccountRoot,ValidMPTIssuance] applied 145 burn 2 sender 98 receiver -1
+54 1000 true true false [ValidNewAccountRoot,ValidMPTIssuance] exclude -181
+54 1000 false false true [ValidNewAccountRoot,ValidMPTIssuance] dry 147 burn 0
+54 1001 false false false [ValidNewAccountRoot,ValidMPTIssuance] applied 147 burn 2 sender 98 receiver -1
+54 1001 true false false [ValidNewAccountRoot,ValidMPTIssuance] applied 145 burn 2 sender 98 receiver -1
+54 1001 true true false [ValidNewAccountRoot,ValidMPTIssuance] exclude -181
+54 1001 false false true [ValidNewAccountRoot,ValidMPTIssuance] dry 147 burn 0
+55 1000 false false false [ValidNewAccountRoot,ValidMPTIssuance] applied 147 burn 2 sender 98 receiver -1
+55 1000 true false false [ValidNewAccountRoot,ValidMPTIssuance] applied 145 burn 2 sender 98 receiver -1
+55 1000 true true false [ValidNewAccountRoot,ValidMPTIssuance] exclude -181
+55 1000 false false true [ValidNewAccountRoot,ValidMPTIssuance] dry 147 burn 0
+55 1001 false false false [ValidNewAccountRoot,ValidMPTIssuance] applied 147 burn 2 sender 98 receiver -1
+55 1001 true false false [ValidNewAccountRoot,ValidMPTIssuance] applied 145 burn 2 sender 98 receiver -1
+55 1001 true true false [ValidNewAccountRoot,ValidMPTIssuance] exclude -181
+55 1001 false false true [ValidNewAccountRoot,ValidMPTIssuance] dry 147 burn 0
+56 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+56 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+56 1000 true true false [ValidNewAccountRoot] exclude -181
+56 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+56 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+56 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+56 1001 true true false [ValidNewAccountRoot] exclude -181
+56 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+57 1000 false false false [ValidNewAccountRoot,ValidMPTIssuance] applied 147 burn 2 sender 98 receiver -1
+57 1000 true false false [ValidNewAccountRoot,ValidMPTIssuance] applied 145 burn 2 sender 98 receiver -1
+57 1000 true true false [ValidNewAccountRoot,ValidMPTIssuance] exclude -181
+57 1000 false false true [ValidNewAccountRoot,ValidMPTIssuance] dry 147 burn 0
+57 1001 false false false [ValidNewAccountRoot,ValidMPTIssuance] applied 147 burn 2 sender 98 receiver -1
+57 1001 true false false [ValidNewAccountRoot,ValidMPTIssuance] applied 145 burn 2 sender 98 receiver -1
+57 1001 true true false [ValidNewAccountRoot,ValidMPTIssuance] exclude -181
+57 1001 false false true [ValidNewAccountRoot,ValidMPTIssuance] dry 147 burn 0
+58 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+58 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+58 1000 true true false [ValidNewAccountRoot] exclude -181
+58 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+58 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+58 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+58 1001 true true false [ValidNewAccountRoot] exclude -181
+58 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+59 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+59 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+59 1000 true true false [ValidNewAccountRoot] exclude -181
+59 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+59 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+59 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+59 1001 true true false [ValidNewAccountRoot] exclude -181
+59 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+60 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+60 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+60 1000 true true false [ValidNewAccountRoot] exclude -181
+60 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+60 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+60 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+60 1001 true true false [ValidNewAccountRoot] exclude -181
+60 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+61 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+61 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+61 1000 true true false [ValidNewAccountRoot] exclude -181
+61 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+61 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+61 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+61 1001 true true false [ValidNewAccountRoot] exclude -181
+61 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+62 1000 false false false [ValidNewAccountRoot,ValidPermissionedDomain] applied 147 burn 2 sender 98 receiver -1
+62 1000 true false false [ValidNewAccountRoot,ValidPermissionedDomain] applied 145 burn 2 sender 98 receiver -1
+62 1000 true true false [ValidNewAccountRoot,ValidPermissionedDomain] exclude -181
+62 1000 false false true [ValidNewAccountRoot,ValidPermissionedDomain] dry 147 burn 0
+62 1001 false false false [ValidNewAccountRoot,ValidPermissionedDomain] applied 147 burn 2 sender 98 receiver -1
+62 1001 true false false [ValidNewAccountRoot,ValidPermissionedDomain] applied 145 burn 2 sender 98 receiver -1
+62 1001 true true false [ValidNewAccountRoot,ValidPermissionedDomain] exclude -181
+62 1001 false false true [ValidNewAccountRoot,ValidPermissionedDomain] dry 147 burn 0
+63 1000 false false false [ValidNewAccountRoot,ValidPermissionedDomain] applied 147 burn 2 sender 98 receiver -1
+63 1000 true false false [ValidNewAccountRoot,ValidPermissionedDomain] applied 145 burn 2 sender 98 receiver -1
+63 1000 true true false [ValidNewAccountRoot,ValidPermissionedDomain] exclude -181
+63 1000 false false true [ValidNewAccountRoot,ValidPermissionedDomain] dry 147 burn 0
+63 1001 false false false [ValidNewAccountRoot,ValidPermissionedDomain] applied 147 burn 2 sender 98 receiver -1
+63 1001 true false false [ValidNewAccountRoot,ValidPermissionedDomain] applied 145 burn 2 sender 98 receiver -1
+63 1001 true true false [ValidNewAccountRoot,ValidPermissionedDomain] exclude -181
+63 1001 false false true [ValidNewAccountRoot,ValidPermissionedDomain] dry 147 burn 0
+64 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+64 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+64 1000 true true false [ValidNewAccountRoot] exclude -181
+64 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+64 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+64 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+64 1001 true true false [ValidNewAccountRoot] exclude -181
+64 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+65 1000 false false false [ValidMPTIssuance,ValidVault] applied 147 burn 2 sender 98 receiver -1
+65 1000 true false false [ValidMPTIssuance,ValidVault] applied 145 burn 2 sender 98 receiver -1
+65 1000 true true false [ValidMPTIssuance,ValidVault] exclude -181
+65 1000 false false true [ValidMPTIssuance,ValidVault] dry 147 burn 0
+65 1001 false false false [ValidNewAccountRoot,ValidMPTIssuance,ValidVault] applied 147 burn 2 sender 98 receiver -1
+65 1001 true false false [ValidNewAccountRoot,ValidMPTIssuance,ValidVault] applied 145 burn 2 sender 98 receiver -1
+65 1001 true true false [ValidNewAccountRoot,ValidMPTIssuance,ValidVault] exclude -181
+65 1001 false false true [ValidNewAccountRoot,ValidMPTIssuance,ValidVault] dry 147 burn 0
+66 1000 false false false [ValidNewAccountRoot,ValidVault] applied 147 burn 2 sender 98 receiver -1
+66 1000 true false false [ValidNewAccountRoot,ValidVault] applied 145 burn 2 sender 98 receiver -1
+66 1000 true true false [ValidNewAccountRoot,ValidVault] exclude -181
+66 1000 false false true [ValidNewAccountRoot,ValidVault] dry 147 burn 0
+66 1001 false false false [ValidNewAccountRoot,ValidVault] applied 147 burn 2 sender 98 receiver -1
+66 1001 true false false [ValidNewAccountRoot,ValidVault] applied 145 burn 2 sender 98 receiver -1
+66 1001 true true false [ValidNewAccountRoot,ValidVault] exclude -181
+66 1001 false false true [ValidNewAccountRoot,ValidVault] dry 147 burn 0
+67 1000 false false false [AccountRootsNotDeleted,ValidNewAccountRoot,ValidMPTIssuance,ValidVault] applied 147 burn 2 sender 98 receiver -1
+67 1000 true false false [AccountRootsNotDeleted,ValidNewAccountRoot,ValidMPTIssuance,ValidVault] applied 145 burn 2 sender 98 receiver -1
+67 1000 true true false [AccountRootsNotDeleted,ValidNewAccountRoot,ValidMPTIssuance,ValidVault] exclude -181
+67 1000 false false true [AccountRootsNotDeleted,ValidNewAccountRoot,ValidMPTIssuance,ValidVault] dry 147 burn 0
+67 1001 false false false [AccountRootsNotDeleted,ValidNewAccountRoot,ValidMPTIssuance,ValidVault] applied 147 burn 2 sender 98 receiver -1
+67 1001 true false false [AccountRootsNotDeleted,ValidNewAccountRoot,ValidMPTIssuance,ValidVault] applied 145 burn 2 sender 98 receiver -1
+67 1001 true true false [AccountRootsNotDeleted,ValidNewAccountRoot,ValidMPTIssuance,ValidVault] exclude -181
+67 1001 false false true [AccountRootsNotDeleted,ValidNewAccountRoot,ValidMPTIssuance,ValidVault] dry 147 burn 0
+68 1000 false false false [ValidNewAccountRoot,ValidVault] applied 147 burn 2 sender 98 receiver -1
+68 1000 true false false [ValidNewAccountRoot,ValidVault] applied 145 burn 2 sender 98 receiver -1
+68 1000 true true false [ValidNewAccountRoot,ValidVault] exclude -181
+68 1000 false false true [ValidNewAccountRoot,ValidVault] dry 147 burn 0
+68 1001 false false false [ValidNewAccountRoot,ValidVault] applied 147 burn 2 sender 98 receiver -1
+68 1001 true false false [ValidNewAccountRoot,ValidVault] applied 145 burn 2 sender 98 receiver -1
+68 1001 true true false [ValidNewAccountRoot,ValidVault] exclude -181
+68 1001 false false true [ValidNewAccountRoot,ValidVault] dry 147 burn 0
+69 1000 false false false [ValidNewAccountRoot,ValidVault] applied 147 burn 2 sender 98 receiver -1
+69 1000 true false false [ValidNewAccountRoot,ValidVault] applied 145 burn 2 sender 98 receiver -1
+69 1000 true true false [ValidNewAccountRoot,ValidVault] exclude -181
+69 1000 false false true [ValidNewAccountRoot,ValidVault] dry 147 burn 0
+69 1001 false false false [ValidNewAccountRoot,ValidVault] applied 147 burn 2 sender 98 receiver -1
+69 1001 true false false [ValidNewAccountRoot,ValidVault] applied 145 burn 2 sender 98 receiver -1
+69 1001 true true false [ValidNewAccountRoot,ValidVault] exclude -181
+69 1001 false false true [ValidNewAccountRoot,ValidVault] dry 147 burn 0
+70 1000 false false false [ValidNewAccountRoot,ValidVault] applied 147 burn 2 sender 98 receiver -1
+70 1000 true false false [ValidNewAccountRoot,ValidVault] applied 145 burn 2 sender 98 receiver -1
+70 1000 true true false [ValidNewAccountRoot,ValidVault] exclude -181
+70 1000 false false true [ValidNewAccountRoot,ValidVault] dry 147 burn 0
+70 1001 false false false [ValidNewAccountRoot,ValidVault] applied 147 burn 2 sender 98 receiver -1
+70 1001 true false false [ValidNewAccountRoot,ValidVault] applied 145 burn 2 sender 98 receiver -1
+70 1001 true true false [ValidNewAccountRoot,ValidVault] exclude -181
+70 1001 false false true [ValidNewAccountRoot,ValidVault] dry 147 burn 0
+71 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+71 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+71 1000 true true false [ValidNewAccountRoot] exclude -181
+71 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+71 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+71 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+71 1001 true true false [ValidNewAccountRoot] exclude -181
+71 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+74 1000 false false false [] applied 0 burn 2 sender 78 receiver 20
+74 1000 true false false [] applied 145 burn 2 sender 98 receiver -1
+74 1000 true true false [] exclude -181
+74 1000 false false true [] dry 0 burn 0
+74 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+74 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+74 1001 true true false [ValidNewAccountRoot] exclude -181
+74 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+75 1000 false false false [AccountRootsNotDeleted,ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+75 1000 true false false [AccountRootsNotDeleted,ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+75 1000 true true false [AccountRootsNotDeleted,ValidNewAccountRoot] exclude -181
+75 1000 false false true [AccountRootsNotDeleted,ValidNewAccountRoot] dry 147 burn 0
+75 1001 false false false [AccountRootsNotDeleted,ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+75 1001 true false false [AccountRootsNotDeleted,ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+75 1001 true true false [AccountRootsNotDeleted,ValidNewAccountRoot] exclude -181
+75 1001 false false true [AccountRootsNotDeleted,ValidNewAccountRoot] dry 147 burn 0
+76 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+76 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+76 1000 true true false [ValidNewAccountRoot] exclude -181
+76 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+76 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+76 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+76 1001 true true false [ValidNewAccountRoot] exclude -181
+76 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+77 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+77 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+77 1000 true true false [ValidNewAccountRoot] exclude -181
+77 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+77 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+77 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+77 1001 true true false [ValidNewAccountRoot] exclude -181
+77 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+78 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+78 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+78 1000 true true false [ValidNewAccountRoot] exclude -181
+78 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+78 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+78 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+78 1001 true true false [ValidNewAccountRoot] exclude -181
+78 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+80 1000 false false false [ValidNewAccountRoot,ValidVault] applied 147 burn 2 sender 98 receiver -1
+80 1000 true false false [ValidNewAccountRoot,ValidVault] applied 145 burn 2 sender 98 receiver -1
+80 1000 true true false [ValidNewAccountRoot,ValidVault] exclude -181
+80 1000 false false true [ValidNewAccountRoot,ValidVault] dry 147 burn 0
+80 1001 false false false [ValidNewAccountRoot,ValidVault] applied 147 burn 2 sender 98 receiver -1
+80 1001 true false false [ValidNewAccountRoot,ValidVault] applied 145 burn 2 sender 98 receiver -1
+80 1001 true true false [ValidNewAccountRoot,ValidVault] exclude -181
+80 1001 false false true [ValidNewAccountRoot,ValidVault] dry 147 burn 0
+81 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+81 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+81 1000 true true false [ValidNewAccountRoot] exclude -181
+81 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+81 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+81 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+81 1001 true true false [ValidNewAccountRoot] exclude -181
+81 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+82 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+82 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+82 1000 true true false [ValidNewAccountRoot] exclude -181
+82 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+82 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+82 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+82 1001 true true false [ValidNewAccountRoot] exclude -181
+82 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+84 1000 false false false [ValidNewAccountRoot,ValidVault] applied 147 burn 2 sender 98 receiver -1
+84 1000 true false false [ValidNewAccountRoot,ValidVault] applied 145 burn 2 sender 98 receiver -1
+84 1000 true true false [ValidNewAccountRoot,ValidVault] exclude -181
+84 1000 false false true [ValidNewAccountRoot,ValidVault] dry 147 burn 0
+84 1001 false false false [ValidNewAccountRoot,ValidVault] applied 147 burn 2 sender 98 receiver -1
+84 1001 true false false [ValidNewAccountRoot,ValidVault] applied 145 burn 2 sender 98 receiver -1
+84 1001 true true false [ValidNewAccountRoot,ValidVault] exclude -181
+84 1001 false false true [ValidNewAccountRoot,ValidVault] dry 147 burn 0
+85 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+85 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+85 1000 true true false [ValidNewAccountRoot] exclude -181
+85 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+85 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+85 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+85 1001 true true false [ValidNewAccountRoot] exclude -181
+85 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+86 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+86 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+86 1000 true true false [ValidNewAccountRoot] exclude -181
+86 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+86 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+86 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+86 1001 true true false [ValidNewAccountRoot] exclude -181
+86 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+87 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+87 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+87 1000 true true false [ValidNewAccountRoot] exclude -181
+87 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+87 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+87 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+87 1001 true true false [ValidNewAccountRoot] exclude -181
+87 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+88 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+88 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+88 1000 true true false [ValidNewAccountRoot] exclude -181
+88 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+88 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+88 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+88 1001 true true false [ValidNewAccountRoot] exclude -181
+88 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+89 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+89 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+89 1000 true true false [ValidNewAccountRoot] exclude -181
+89 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+89 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+89 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+89 1001 true true false [ValidNewAccountRoot] exclude -181
+89 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+90 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+90 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+90 1000 true true false [ValidNewAccountRoot] exclude -181
+90 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+90 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+90 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+90 1001 true true false [ValidNewAccountRoot] exclude -181
+90 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+91 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+91 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+91 1000 true true false [ValidNewAccountRoot] exclude -181
+91 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+91 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+91 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+91 1001 true true false [ValidNewAccountRoot] exclude -181
+91 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+92 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+92 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+92 1000 true true false [ValidNewAccountRoot] exclude -181
+92 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+92 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+92 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+92 1001 true true false [ValidNewAccountRoot] exclude -181
+92 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+93 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+93 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+93 1000 true true false [ValidNewAccountRoot] exclude -181
+93 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+93 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+93 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+93 1001 true true false [ValidNewAccountRoot] exclude -181
+93 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+94 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+94 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+94 1000 true true false [ValidNewAccountRoot] exclude -181
+94 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+94 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+94 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+94 1001 true true false [ValidNewAccountRoot] exclude -181
+94 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+95 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+95 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+95 1000 true true false [ValidNewAccountRoot] exclude -181
+95 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+95 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+95 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+95 1001 true true false [ValidNewAccountRoot] exclude -181
+95 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+100 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+100 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+100 1000 true true false [ValidNewAccountRoot] exclude -181
+100 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+100 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+100 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+100 1001 true true false [ValidNewAccountRoot] exclude -181
+100 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+101 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+101 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+101 1000 true true false [ValidNewAccountRoot] exclude -181
+101 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+101 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+101 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+101 1001 true true false [ValidNewAccountRoot] exclude -181
+101 1001 false false true [ValidNewAccountRoot] dry 147 burn 0
+102 1000 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+102 1000 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+102 1000 true true false [ValidNewAccountRoot] exclude -181
+102 1000 false false true [ValidNewAccountRoot] dry 147 burn 0
+102 1001 false false false [ValidNewAccountRoot] applied 147 burn 2 sender 98 receiver -1
+102 1001 true false false [ValidNewAccountRoot] applied 145 burn 2 sender 98 receiver -1
+102 1001 true true false [ValidNewAccountRoot] exclude -181
+102 1001 false false true [ValidNewAccountRoot] dry 147 burn 0

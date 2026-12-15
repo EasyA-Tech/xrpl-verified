@@ -1,0 +1,24 @@
+{
+  "elf_sha256": "ff4c4d85962c52602782a7e69a52db6da215dfac5a646d86bb4deb06c6eb333d",
+  "z3": "4.13.4",
+  "functions": {
+    "reached": {
+      "start": "0x110c8",
+      "instructions": 13,
+      "terminal_guards": 3,
+      "query_result": "unsat"
+    },
+    "decision": {
+      "start": "0x11000",
+      "instructions": 50,
+      "terminal_guards": 26,
+      "query_result": "unsat"
+    },
+    "should_close": {
+      "start": "0x110fc",
+      "instructions": 27,
+      "terminal_guards": 6,
+      "query_result": "unsat"
+    }
+  }
+}

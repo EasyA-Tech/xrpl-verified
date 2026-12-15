@@ -1,0 +1,104 @@
+// One-row and one-STBase-call projections of the immutable and amount checks.
+#include <cstdint>
+#include <utility>
+#include <type_traits>
+#include <algorithm>
+using U = std::uint32_t;
+using W = std::uint64_t;
+using TER = int;
+struct XRPAmount {};
+struct Ignore {template <typename T> Ignore operator<<(T const&) const {return {};}};
+namespace beast {struct Journal {};}
+#define JLOG(...) Ignore{}
+#define XRPL_ASSERT(...) ((void)0)
+@constants@
+struct MPTIssue {};
+struct STAmount {
+    static constexpr W kMaxNativeN=@cap@;
+    bool xrp,token,sign;
+    int scale;
+    W value;
+    template<typename T> constexpr bool holds() const {return token;}
+    constexpr bool negative() const {return sign;}
+    constexpr int exponent() const {return scale;}
+    constexpr W mantissa() const {return value;}
+    constexpr bool native() const {return xrp;}
+};
+@legal@
+struct STObject {bool invalid;};
+struct STArray {bool invalid;};
+struct STBase {
+    U kind;
+    STAmount amt;
+    STObject object;
+    STArray array;
+    constexpr U getSType() const {return kind;}
+};
+template<typename T> T safeDowncast(STBase const& s){
+    using A = std::remove_cvref_t<T>;
+    if constexpr(std::is_same_v<A,STAmount>)return s.amt;
+    else if constexpr(std::is_same_v<A,STObject>)return s.object;
+    else return s.array;
+}
+static bool hasInvalidAmount(STObject const& o,int,beast::Journal){return o.invalid;}
+static bool hasInvalidAmount(STArray const& a,int,beast::Journal){return a.invalid;}
+@dispatch@
+enum Rule {featureLendingProtocol,featureLendingProtocolV1_1,featureLendingProtocolV1_2,fixCleanup3_2_0};
+struct ReadView {
+    W bits;
+    constexpr ReadView rules() const {return *this;}
+    constexpr bool enabled(Rule id) const {return (bits>>id)&1;}
+};
+struct STTx {int getTransactionID() const {return 0;}};
+struct Field {
+    U index;
+    int getName() const {return 0;}
+};
+@fields@
+struct SLE {
+    using ConstRef=SLE const*;
+    using const_pointer=SLE const*;
+    U kind,flags;
+    W presence,values;
+    constexpr U getType() const {return kind;}
+    constexpr U getFlags() const {return flags;}
+    constexpr bool isFieldPresent(Field f) const {return (presence >> f.index)&1;}
+    constexpr bool at(Field f) const {return (values >> f.index)&1;}
+};
+using One=std::pair<SLE::ConstRef,SLE::ConstRef>;
+struct Pairs {
+    One row;
+    bool full=false;
+    void emplace(SLE::ConstRef a,SLE::ConstRef b){row={a,b};full=true;}
+    One* begin(){return &row;}
+    One* end(){return &row+full;}
+};
+struct NoModifiedUnmodifiableFields {
+    Pairs changedEntries_;
+    __attribute__((always_inline)) void visitEntry(bool,SLE::ConstRef,SLE::ConstRef);
+    __attribute__((always_inline)) bool finalize(STTx const&,TER,XRPAmount,ReadView const&,beast::Journal const&);
+};
+#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)
+@immutable@
+#pragma clang attribute pop
+extern "C" bool field_delta(bool oldPresent,bool newPresent,bool same){
+    STTx tx;
+    beast::Journal j;
+    @lambda@
+    SLE a{0,0,oldPresent,0},b{0,0,newPresent,W(!same)};
+    return kFieldChanged(&a,&b,Field{0});
+}
+extern "C" bool fixed_entry(W tag,W flagsBefore,W flagsAfter,W diff,W rules,bool deleted,bool missing){
+    SLE a{0,U(flagsBefore),~W(0),0},b{U(tag),U(flagsAfter),~W(0),diff};
+    NoModifiedUnmodifiableFields t{};
+    t.visitEntry(deleted,missing?nullptr:&a,&b);
+    return t.finalize({},0,{},{rules},{});
+}
+extern "C" bool amount_node(W tag,int depth,bool native,bool mpt,bool neg,int scale,W value,bool children){
+    STBase b{U(tag),{native,mpt,neg,scale,value},{children},{children}};
+    return hasInvalidAmount(b,depth,{});
+}
+extern "C" bool amount_scalar(bool native,bool mpt,bool neg,int scale,W value){
+    STAmount v{native,mpt,neg,scale,value};
+    return isLegalNet(v)&&isLegalMPT(v);
+}

@@ -1,0 +1,56 @@
+{
+  "elf_sha256": "062a99a91b0313cea898bb9f77edd248beb76ff9f4d4a718e03e79a7c2fc3c0e",
+  "z3": "4.13.4",
+  "functions": {
+    "vault_gap": {
+      "start": "0x11000",
+      "instructions": 13,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "vault_expired": {
+      "start": "0x11034",
+      "instructions": 9,
+      "terminal_guards": 3,
+      "query_result": "unsat"
+    },
+    "vault_phase": {
+      "start": "0x11058",
+      "instructions": 13,
+      "terminal_guards": 5,
+      "query_result": "unsat"
+    },
+    "vault_present": {
+      "start": "0x1108c",
+      "instructions": 14,
+      "terminal_guards": 6,
+      "query_result": "unsat"
+    },
+    "vault_delta": {
+      "start": "0x110c4",
+      "instructions": 15,
+      "terminal_guards": 4,
+      "query_result": "unsat"
+    },
+    "vault_remove": {
+      "start": "0x11100",
+      "instructions": 9,
+      "terminal_guards": 3,
+      "query_result": "unsat"
+    }
+  },
+  "negative_controls": {
+    "vault_gap": {
+      "pc": "0x11018",
+      "original": "0xb450693",
+      "modified": "0xb550693",
+      "query_result": "sat"
+    },
+    "vault_remove": {
+      "pc": "0x11100",
+      "original": "0x4300813",
+      "modified": "0x4200813",
+      "query_result": "sat"
+    }
+  }
+}

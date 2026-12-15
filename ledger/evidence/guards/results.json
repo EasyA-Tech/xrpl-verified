@@ -1,0 +1,56 @@
+{
+  "elf_sha256": "8256f502ab00aab2e234348faa528f562e4e4bb0697426083e8d45b50fb9c255",
+  "z3": "4.13.4",
+  "functions": {
+    "line_issue": {
+      "start": "0x11000",
+      "instructions": 11,
+      "terminal_guards": 2,
+      "query_result": "unsat"
+    },
+    "line_freeze": {
+      "start": "0x1102c",
+      "instructions": 19,
+      "terminal_guards": 2,
+      "query_result": "unsat"
+    },
+    "offer_check": {
+      "start": "0x11078",
+      "instructions": 26,
+      "terminal_guards": 4,
+      "query_result": "unsat"
+    },
+    "escrow_check": {
+      "start": "0x110e0",
+      "instructions": 76,
+      "terminal_guards": 36,
+      "query_result": "unsat"
+    },
+    "create_check": {
+      "start": "0x11210",
+      "instructions": 33,
+      "terminal_guards": 9,
+      "query_result": "unsat"
+    },
+    "create_count": {
+      "start": "0x11294",
+      "instructions": 10,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    }
+  },
+  "negative_controls": {
+    "line_issue": {
+      "pc": "0x11008",
+      "original": "0x7200713",
+      "modified": "0x7300713",
+      "query_result": "sat"
+    },
+    "create_check": {
+      "pc": "0x11270",
+      "original": "0x19005b7",
+      "modified": "0x18005b7",
+      "query_result": "sat"
+    }
+  }
+}

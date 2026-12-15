@@ -1,0 +1,199 @@
+// Capture the complete flow request and return the supplied outcome.
+#include <algorithm>
+#include <array>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <optional>
+#include <set>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+namespace boost::container {template<class T>using flat_set=std::set<T>;}
+namespace xrpl {
+using N=std::uint64_t;
+using S=std::int64_t;
+using AccountID=N;
+using Currency=N;
+using UInt256=N;
+using Opt=std::optional<N>;
+using Keys=boost::container::flat_set<N>;
+using TER=int;
+using U32=std::uint32_t;
+@@ter@@
+@@mode@@
+[[noreturn]] void invalid(){std::abort();}
+#define JLOG(x) (x)
+#define XRPL_ASSERT(b,m) do{if(!(b))invalid();}while(false)
+namespace beast {
+struct Zero {};
+constexpr Zero kZero{};
+struct Journal {
+    Journal trace()const{return {};}
+    Journal debug()const{return {};}
+    Journal error()const{return {};}
+    Journal fatal()const{return {};}
+    template<class T>Journal operator<<(T const&)const{return {};}
+};
+}
+struct ServiceRegistry {beast::Journal getJournal(std::string const&){return {};}};
+struct Issue {
+    N currency,account;
+    bool native()const{return !currency;}
+    bool operator==(Issue const&)const=default;
+};
+struct MPTIssue {
+    N sequence,issuer;
+    constexpr auto getMptID()const{return std::pair{sequence,issuer};}
+    N const& getIssuer()const{return issuer;}
+    bool operator==(MPTIssue const&)const=default;
+};
+struct Asset {
+    std::variant<Issue,MPTIssue> issue_;
+    Asset(Issue const& x):issue_(x){}
+    Asset(MPTIssue const& x):issue_(x){}
+    bool operator==(Asset const&)const=default;
+    template<class T>bool holds()const{return std::holds_alternative<T>(issue_);}
+    template<class T>T const& get()const{return std::get<T>(issue_);}
+    template<class A,class B>auto visit(A a,B b)const{
+        if constexpr(std::is_invocable_v<A,Issue const&>)
+            return holds<Issue>()?a(get<Issue>()):b(get<MPTIssue>());
+        else return holds<Issue>()?b(get<Issue>()):a(get<MPTIssue>());
+    }
+};
+@@same@@
+struct STAmount {
+    Asset value=Issue{};
+    N magnitude=0;
+    int exp=0;
+    bool negative=false;
+    STAmount()=default;
+    STAmount(beast::Zero){}
+    STAmount(Asset const& a,N m,int e,bool neg):value(a),magnitude(m),exp(e),negative(neg){}
+    Asset const& asset()const{return value;}
+    N const& getIssuer()const{
+        return value.holds<Issue>()?value.get<Issue>().account:value.get<MPTIssue>().issuer;
+    }
+    bool operator>(beast::Zero)const{return magnitude&&!negative;}
+    bool operator>=(beast::Zero)const{return !magnitude||!negative;}
+    bool operator==(STAmount const&)const=default;
+};
+@@amounts@@
+N packed;
+STAmount maximum,deliver;
+N getRate(STAmount const& out,STAmount const& in){
+    return (out==deliver&&in==maximum)?packed:packed+1;
+}
+struct Quality {N value_;explicit Quality(Amounts const&);};
+@@ratio@@
+struct PaymentSandbox {
+    N view;
+    explicit PaymentSandbox(N v):view(v){}
+    explicit PaymentSandbox(PaymentSandbox* base):view(base->view){}
+    void apply(PaymentSandbox& parent){parent.view=view;}
+};
+struct Element {N account,kind,asset,issuer;};
+using STPathSet=std::vector<std::vector<Element>>;
+@@header@@
+template<class T>void emit(T x){std::cout<<' '<<x;}
+void assetFields(Asset const& a){
+    a.visit([](Issue const& i){emit(i.currency==0?0:1);emit(i.currency);emit(i.account);},
+            [](MPTIssue const& i){emit(2);emit(i.sequence);emit(i.issuer);});
+}
+void amountFields(STAmount const& a){
+    assetFields(a.value);emit(a.magnitude);emit(a.negative);emit(a.exp);
+}
+void pathFields(STPathSet const& paths){
+    emit(paths.size());
+    for(auto const& p:paths){
+        emit(p.size());
+        for(auto const& e:p){
+            emit(e.account);emit(e.kind);emit(e.asset);emit(e.issuer);
+        }
+    }
+}
+
+Asset token(N code){
+    switch(code){
+        case 1:return Issue{0,0};
+        case 2:return Issue{3,31};
+        case 3:return Issue{4,32};
+        case 4:return MPTIssue{20,33};
+        case 5:return MPTIssue{21,34};
+        case 6:return Issue{3,32};
+        case 7:return MPTIssue{21,33};
+        case 8:return MPTIssue{20,34};
+    }
+    invalid();
+}
+STAmount mk(N code,N magnitude,bool neg=false,int e=-14){
+    bool iou=code==2||code==3||code==6;
+    return STAmount(token(code),magnitude+(magnitude&&iou?1000000000000000ULL:0),
+                    iou?(magnitude?e:-100):0,neg);
+}
+STPathSet sample(N path){
+    STPathSet paths;
+    if(path>0)paths.push_back({{114,0,0,0},{0,1,19,81}});
+    if(path>1)paths.push_back({{0,2,500,0}});
+    return paths;
+}
+
+N outcome,removed,from,to;
+path::RippleCalc::Output flow(PaymentSandbox& view,STAmount const& target,N src,N dst,
+         STPathSet const& paths,bool defaults,bool partial,bool pays,OfferCrossing mode,
+         std::optional<Quality> limit,std::optional<STAmount> cap,Opt domain,
+         beast::Journal,path::detail::FlowDebugInfo*){
+    emit(view.view);emit(src);emit(dst);amountFields(target);
+    emit(defaults);emit(partial);emit(pays);emit(int(mode));
+    emit(bool(limit));if(limit)emit(limit->value_);
+    emit(bool(cap));if(cap)amountFields(*cap);
+    emit(bool(domain));if(domain)emit(*domain);
+    pathFields(paths);
+    view.view=701;
+    if(outcome==4)throw std::runtime_error("observed exception");
+    constexpr TER codes[]={tesSUCCESS,tecPATH_PARTIAL,tecPATH_DRY,terNO_LINE};
+    path::RippleCalc::Output out;
+    out.setResult(codes[outcome]);
+    out.actualAmountIn=mk(from,103,false,-13);
+    out.actualAmountOut=mk(to,71,false,-12);
+    if(removed)out.removableOffers.insert(21);
+    if(removed==2)out.removableOffers.insert(9);
+    return out;
+}
+}
+@@call@@
+namespace xrpl {
+void row(){
+    N src,sign,options,path,domain;
+    if(!(std::cin>>from>>to>>src>>sign>>options>>path>>domain>>packed>>outcome>>removed))invalid();
+    maximum=mk(from,sign==1?0:150,sign==0);
+    deliver=mk(to,91);
+    PaymentSandbox view(17);
+    ServiceRegistry registry;
+    path::RippleCalc::Input flags;
+    if(options){
+        N z=options-1;
+        flags.partialPaymentAllowed=z&1;flags.defaultPathsAllowed=z&2;
+        flags.limitQuality=z&4;flags.isLedgerOpen=z&8;
+    }
+    Opt d;
+    if(domain)d=domain-1;
+    auto result=path::RippleCalc::rippleCalculate(view,maximum,deliver,51,src,
+        sample(path),d,registry,options?&flags:nullptr);
+    emit(result.result());amountFields(result.actualAmountIn);amountFields(result.actualAmountOut);
+    emit(view.view);emit(result.removableOffers.size());
+    for(auto k:result.removableOffers)emit(k);
+    std::cout<<'\n';
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);std::cin.tie(nullptr);
+    unsigned group;
+    while(std::cin>>group){std::cout<<group;xrpl::row();}
+    if(!std::cin.eof())return 1;
+}

@@ -1,0 +1,414 @@
+// Payment::doApply on synthetic, typed account and flow observations.
+#include <algorithm>
+#include <array>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <optional>
+#include <set>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+namespace boost::multiprecision {using int128_t=__int128;}
+namespace boost::container {template<class T>using flat_set=std::set<T>;}
+namespace xrpl {
+using N=std::uint64_t;
+using S=std::int64_t;
+using AccountID=N;
+using Currency=N;
+using UInt256=N;
+using Opt=std::optional<N>;
+using Keys=boost::container::flat_set<N>;
+using TER=int;
+using U32=std::uint32_t;
+using XRPAmount=S;
+using std::to_string;
+template<class E> [[noreturn]] void Throw(std::string const& message){throw E(message);}
+struct MPTAmount {
+    using value_type=S;
+    S n;
+    S value()const{return n;}
+    auto operator<=>(MPTAmount const&)const=default;
+};
+@@mpt@@
+@@flags@@
+@@ter@@
+@@mode@@
+[[noreturn]] void invalid(){std::abort();}
+#define JLOG(x) (x)
+#define XRPL_ASSERT(b,m) do{if(!(b))invalid();}while(false)
+namespace beast {
+using Zero=S;
+constexpr Zero kZero{};
+struct Journal {
+    Journal trace()const{return {};}
+    Journal debug()const{return {};}
+    Journal error()const{return {};}
+    Journal fatal()const{return {};}
+    template<class T>Journal operator<<(T const&)const{return {};}
+};
+}
+struct ServiceRegistry {beast::Journal getJournal(std::string const&){return {};}};
+struct Issue {
+    N currency,account;
+    bool native()const{return !currency;}
+    bool operator==(Issue const&)const=default;
+};
+struct MPTIssue {
+    N sequence,issuer;
+    constexpr auto getMptID()const{return std::pair{sequence,issuer};}
+    N const& getIssuer()const{return issuer;}
+    bool operator==(MPTIssue const&)const=default;
+};
+struct Asset {
+    std::variant<Issue,MPTIssue> issue_;
+    Asset(Issue const& x):issue_(x){}
+    Asset(MPTIssue const& x):issue_(x){}
+    auto const& value()const{return issue_;}
+    bool operator==(Asset const&)const=default;
+    template<class T>bool holds()const{return std::holds_alternative<T>(issue_);}
+    template<class T>T const& get()const{return std::get<T>(issue_);}
+    template<class A,class B>auto visit(A a,B b)const{
+        if constexpr(std::is_invocable_v<A,Issue const&>)
+            return holds<Issue>()?a(get<Issue>()):b(get<MPTIssue>());
+        else return holds<Issue>()?b(get<Issue>()):a(get<MPTIssue>());
+    }
+};
+@@same@@
+struct STAmount {
+    Asset value=Issue{};
+    N magnitude=0;
+    int exp=0;
+    bool neg=false;
+    STAmount()=default;
+    STAmount(S n):magnitude(n<0?-n:n),neg(n<0){}
+    STAmount(Asset const& a,S n):value(a),magnitude(n<0?-n:n),neg(n<0){}
+    STAmount(Asset const& a,N m,int e,bool neg):value(a),magnitude(m),exp(e),neg(neg){}
+    Asset const& asset()const{return value;}
+    N const& getIssuer()const{
+        return value.holds<Issue>()?value.get<Issue>().account:value.get<MPTIssue>().issuer;
+    }
+    template<class T>bool holds()const{return value.holds<T>();}
+    template<class T>T const& get()const{return value.get<T>();}
+    bool native()const{return holds<Issue>()&&get<Issue>().native();}
+    bool negative()const{return neg;}
+    N mantissa()const{return magnitude;}
+    int exponent()const{return exp;}
+    S signedVal()const{return neg?-S(magnitude):S(magnitude);}
+    MPTAmount mpt()const{return {signedVal()};}
+    XRPAmount xrp()const{return signedVal();}
+    std::string getFullText()const{return to_string(signedVal());}
+    bool operator>(S q)const{return signedVal()>q;}
+    bool operator>=(S q)const{return signedVal()>=q;}
+    bool operator<=(S q)const{return signedVal()<=q;}
+    bool operator<(S q)const{return signedVal()<q;}
+};
+template<class T>constexpr bool kIsIssueV=std::is_same_v<T,Issue>;
+template<class T>constexpr bool kIsMptissueV=std::is_same_v<T,MPTIssue>;
+template<class T>concept ValidIssueType=kIsIssueV<T>||kIsMptissueV<T>;
+@@compare@@
+bool operator>(STAmount const& a,STAmount const& b){return b<a;}
+STAmount operator+(STAmount const& a,STAmount const& b){return a.xrp()+b.xrp();}
+STAmount operator-(STAmount const& a,STAmount const& b){return a.xrp()-b.xrp();}
+
+@@amounts@@
+N packed;
+STAmount maximum,deliver;
+N getRate(STAmount const& out,STAmount const& in){
+    return (out==deliver&&in==maximum&&in.asset()==maximum.asset())?packed:packed+1;
+}
+struct Quality {N value_;explicit Quality(Amounts const&);};
+@@ratio@@
+bool applied;
+struct PaymentSandbox {
+    N view;
+    template<class V>explicit PaymentSandbox(V* v):view(v->raw){}
+    template<class V>void apply(V& v){v.raw=view;applied=true;}
+    explicit PaymentSandbox(PaymentSandbox* base):view(base->view){}
+    void apply(PaymentSandbox& parent){parent.view=view;}
+};
+struct Element {N account,kind,asset,issuer;};
+using STPathSet=std::vector<std::vector<Element>>;
+@@header@@
+template<class T>void emit(T x){std::cout<<' '<<x;}
+void assetFields(Asset const& a){
+    a.visit([](Issue const& i){emit(i.currency==0?0:1);emit(i.currency);emit(i.account);},
+            [](MPTIssue const& i){emit(2);emit(i.sequence);emit(i.issuer);});
+}
+void amountFields(STAmount const& a){
+    assetFields(a.value);emit(a.magnitude);emit(a.negative());emit(a.exp);
+}
+void pathFields(STPathSet const& paths){
+    emit(paths.size());
+    for(auto const& p:paths){
+        emit(p.size());
+        for(auto const& e:p){
+            emit(e.account);emit(e.kind);emit(e.asset);emit(e.issuer);
+        }
+    }
+}
+
+Asset token(N code){
+    switch(code){
+        case 1:return Issue{0,0};
+        case 2:return Issue{3,31};
+        case 3:return Issue{4,32};
+        case 4:return MPTIssue{20,33};
+        case 5:return MPTIssue{21,34};
+        case 6:return Issue{3,32};
+        case 7:return MPTIssue{21,33};
+        case 8:return MPTIssue{20,34};
+        case 9:return MPTIssue{20,11};
+        case 10:return MPTIssue{20,30};
+    }
+    invalid();
+}
+STAmount mk(N code,N magnitude,bool neg=false,int e=-14){
+    bool iou=code==2||code==3||code==6;
+    return STAmount(token(code),magnitude+(magnitude&&iou?1000000000000000ULL:0),
+                    iou?(magnitude?e:-100):0,neg);
+}
+STPathSet sample(N path){
+    STPathSet paths;
+    if(path>0)paths.push_back({{114,0,0,0},{0,1,19,81}});
+    if(path>1)paths.push_back({{0,2,500,0}});
+    return paths;
+}
+
+struct Input {
+    N target,want,maxTag,budget,minTag,minimum,paths,domain,flags,gates,mask,owner;
+    S senderErr,dstErr,pre,base,reserve,fee,sb,db;
+    U32 count;
+    TER deposit,srcAuth,dstAuth,transfer;
+    U32 rate;
+    S cost,delivery;
+    TER send,flowCode;
+    N actualTag,got;
+    bool exception;
+    bool bit(N k)const{return mask&(1u<<k);}
+    N dst()const{return bit(7)?11:30;}
+    void read(){
+        if(!(std::cin>>target>>want>>maxTag>>budget>>minTag>>minimum>>paths>>domain>>flags
+            >>gates>>mask>>owner>>senderErr>>dstErr>>pre>>base>>reserve>>fee>>sb>>db>>count
+            >>deposit>>srcAuth>>dstAuth>>transfer>>rate>>cost>>delivery>>send>>flowCode
+            >>actualTag>>got>>exception))invalid();
+    }
+};
+struct Request {
+    N base,src,dst;
+    STAmount target;
+    bool defaults,partial,pays;
+    OfferCrossing mode;
+    std::optional<Quality> limit;
+    std::optional<STAmount> cap;
+    Opt domain;
+    STPathSet paths;
+    void print()const{
+        emit(base);emit(src);emit(dst);amountFields(target);
+        emit(defaults);emit(partial);emit(pays);emit(int(mode));
+        emit(bool(limit));if(limit)emit(limit->value_);
+        emit(bool(cap));if(cap)amountFields(*cap);
+        emit(bool(domain));if(domain)emit(*domain);
+        pathFields(paths);
+    }
+};
+struct Trace {
+    std::vector<N> cleanup;
+    bool inserted=false,updated=false,sponsored=false,checked=false;
+    std::optional<Request> request;
+    std::optional<STAmount> delivered;
+    Opt attempted;
+};
+Input f;
+Trace log;
+path::RippleCalc::Output flow(PaymentSandbox& view,STAmount const& target,N src,N dst,
+         STPathSet const& paths,bool defaults,bool partial,bool pays,OfferCrossing mode,
+         std::optional<Quality> limit,std::optional<STAmount> cap,Opt domain,
+         beast::Journal,path::detail::FlowDebugInfo*){
+    log.request=Request{view.view,src,dst,target,defaults,partial,pays,mode,limit,cap,domain,paths};
+    view.view=701;
+    if(f.exception)throw std::runtime_error("observed exception");
+    path::RippleCalc::Output out;
+    out.setResult(f.flowCode);
+    out.actualAmountIn=maximum;
+    out.actualAmountOut=mk(f.actualTag,f.got);
+    return out;
+}
+}
+@@call@@
+namespace xrpl {
+enum Field {sfAccount,sfDestination,sfFee,sfAmount,sfPaths,sfSequence,sfBalance,
+            sfSponsoringAccountCount,sfOwner};
+enum DomainField {sfDomainID};
+enum OptionalAmount {sfSendMax,sfDeliverMin};
+struct GetDomain {};
+struct GetAmount {OptionalAmount which;};
+GetDomain operator~(DomainField){return {};}
+GetAmount operator~(OptionalAmount which){return {which};}
+struct Tx {
+    bool isFieldPresent(DomainField)const{return f.domain!=0;}
+    bool isFieldPresent(Field field)const{return field==sfPaths&&f.paths!=0;}
+    bool isFlag(U32 flag)const{return f.flags&flag;}
+    N operator[](Field)const{return f.dst();}
+    N operator[](DomainField)const{return f.domain;}
+    Opt operator[](GetDomain)const{return f.domain?Opt(f.domain):std::nullopt;}
+    std::optional<STAmount> operator[](GetAmount a)const{
+        if(a.which==sfSendMax){
+            if(f.maxTag)return mk(f.maxTag,f.budget);
+        }else if(f.minTag)return mk(f.minTag,f.minimum);
+        return std::nullopt;
+    }
+    N getAccountID(Field)const{return f.dst();}
+    N getFeePayerID()const{return f.bit(4)?90:11;}
+    STAmount getFieldAmount(Field k)const{return k==sfFee?STAmount(f.fee):deliver;}
+    STPathSet getFieldPathSet(Field)const{return sample(f.paths?f.paths-1:0);}
+    N getTransactionID()const{return 42;}
+};
+namespace keylet {
+N account(N id){return id;}
+N permissionedDomain(N id){return id;}
+}
+struct SLE {
+    using pointer=std::shared_ptr<SLE>;
+    N id;
+    U32 sequence=0,sponsoring=0;
+    Opt sponsor;
+    STAmount balance;
+    bool pseudo=false,spent=false;
+    explicit SLE(N a):id(a){}
+    void setAccountID(Field,N a){id=a;}
+    N getAccountID(Field)const{return id;}
+    void setFieldU32(Field tag,U32 n){
+        if(tag==sfSequence)sequence=n;
+        else sponsoring=n;
+    }
+    U32 getFieldU32(Field)const{return sponsoring;}
+    void setFieldAmount(Field,STAmount n){balance=n;}
+    STAmount getFieldAmount(Field)const{return balance;}
+    bool isFlag(U32 flag)const{return flag==lsfPasswordSpent&&spent;}
+    void clearFlag(U32 flag){if(flag==lsfPasswordSpent)spent=false;}
+};
+enum Rule {fixCleanup3_4_0,featureMPTokensV2,fixCleanup3_5_0,fixMPTDeliveredAmount};
+struct Fees {XRPAmount reserve;};
+struct View {
+    SLE::pointer src,dst;
+    N raw=17;
+    View(){
+        if(f.bit(0)){
+            src=std::make_shared<SLE>(11);
+            src->sequence=12;src->balance=f.sb;src->sponsoring=f.count;
+        }
+        if(f.bit(7))dst=src;
+        else if(f.bit(1)){
+            dst=std::make_shared<SLE>(30);
+            dst->sequence=15;dst->balance=f.db;dst->pseudo=f.bit(2);dst->spent=f.bit(3);
+        }
+    }
+    SLE::pointer read(N d)const{
+        if(d!=f.domain)invalid();
+        return f.owner?std::make_shared<SLE>(f.owner):nullptr;
+    }
+    SLE::pointer peek(N id)const{return id==11?src:dst;}
+    void insert(SLE::pointer v){dst=v;log.inserted=true;}
+    void update(SLE::pointer v){
+        if(v==dst)log.updated=true;
+        else if(v==src)log.sponsored=true;
+        else invalid();
+    }
+    View const& rules()const{return *this;}
+    bool enabled(Rule r)const{return f.gates&(1u<<r);}
+    U32 seq()const{return 19;}
+    bool open()const{return f.bit(5);}
+    Fees fees()const{return {f.base};}
+};
+struct Context {
+    Tx tx;
+    View state;
+    beast::Journal journal;
+    ServiceRegistry registry;
+    View& view(){return state;}
+    View& rawView(){return state;}
+    void deliver(STAmount a){log.delivered=a;}
+};
+struct Payment {
+    N accountID_=11;
+    Context ctx_;
+    beast::Journal j_;
+    XRPAmount preFeeBalance_=f.pre;
+    View& view(){return ctx_.state;}
+    TER doApply();
+};
+TER verifyValidDomain(View&,N a,N id,beast::Journal){
+    if(id!=f.domain)invalid();
+    log.cleanup.push_back(a);
+    return a==11?f.senderErr:f.dstErr;
+}
+TER verifyDepositPreauth(Tx const&,View&,N a,N b,SLE::pointer v,beast::Journal){
+    if(a!=11||b!=f.dst()||!v||v->id!=b)invalid();
+    log.checked=true;
+    return f.deposit;
+}
+void addSponsorToLedgerEntry(SLE::pointer dst,SLE::pointer sponsor){dst->sponsor=sponsor->id;}
+XRPAmount accountReserve(View&,SLE::pointer,beast::Journal){return f.reserve;}
+bool isPseudoAccount(SLE::pointer v){return v->pseudo;}
+TER requireAuth(View&,MPTIssue const&,N account){return account==11?f.srcAuth:f.dstAuth;}
+TER canTransfer(View&,MPTIssue const&,N,N){return f.transfer;}
+bool isAnyFrozen(View&,std::initializer_list<N>,MPTIssue const&){return f.bit(6);}
+struct Rate {U32 value;};
+Rate transferRate(View&,std::pair<N,N>){return {f.rate};}
+STAmount multiply(STAmount const& x,Rate){
+    if(f.cost<0)throw std::overflow_error("observed legacy multiply");
+    return {x.asset(),f.cost};
+}
+STAmount divide(STAmount const& x,Rate){
+    if(f.delivery<0)throw std::overflow_error("observed legacy divide");
+    return {x.asset(),f.delivery};
+}
+TER accountSend(PaymentSandbox& v,N a,N b,STAmount const& amount,beast::Journal){
+    if(a!=11||b!=f.dst()||amount.asset()!=deliver.asset())invalid();
+    log.attempted=amount.magnitude;
+    v.view=902;
+    return f.send;
+}
+@@payment@@
+
+void account(SLE::pointer const& a){
+    emit(bool(a));
+    if(!a)return;
+    emit(a->balance.xrp());emit(a->sequence);emit(a->sponsor.value_or(0));
+    emit(a->sponsoring);emit(a->pseudo);emit(a->spent);
+}
+void row(){
+    f.read();
+    applied=false;log={};packed=42179;
+    deliver=mk(f.target,f.want);
+    maximum=f.maxTag?mk(f.maxTag,f.budget):deliver;
+    if(!f.maxTag&&maximum.value.holds<Issue>()&&!maximum.native())
+        maximum.value=Issue{maximum.value.get<Issue>().currency,11};
+    Payment p;
+    TER code=0;
+    bool threw=false;
+    try{code=p.doApply();}
+    catch(std::runtime_error const&){threw=true;}
+    emit(code);emit(threw);emit(p.view().raw);emit(applied);
+    emit(log.inserted);emit(log.updated);emit(log.sponsored);emit(log.checked);
+    emit(bool(log.attempted));emit(log.attempted.value_or(0));
+    emit(bool(log.request));emit(bool(log.delivered));
+    if(log.delivered)amountFields(*log.delivered);
+    emit(log.cleanup.size());for(auto a:log.cleanup)emit(a);
+    account(p.view().src);account(p.view().dst);
+    if(log.request)log.request->print();
+    std::cout<<'\n';
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);std::cin.tie(nullptr);
+    unsigned group;
+    while(std::cin>>group){std::cout<<group;xrpl::row();}
+    if(!std::cin.eof())return 1;
+}

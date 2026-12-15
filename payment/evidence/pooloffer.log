@@ -1,0 +1,37 @@
+{
+  "cases": 14592,
+  "cases_sha256": "e9eda0e3c89ada66104b606cbf61b91eebb23091ab1f6de25be9f1fcef95b614",
+  "control_disagreements": {
+    "consume_in": 3296,
+    "consume_out": 5344,
+    "difference": 3360,
+    "fixed": 2688,
+    "flag": 11168,
+    "in_ceil": 2688,
+    "in_fee": 1952,
+    "out_ceil": 3456,
+    "out_fee": 1792,
+    "quality": 4992,
+    "rates": 14592,
+    "strict": 384,
+    "sum": 4128,
+    "threshold": 1152,
+    "used": 11168
+  },
+  "groups": {
+    "consume": 3456,
+    "limits": 4224,
+    "multi": 3072,
+    "relative": 3840
+  },
+  "results": {
+    "consume": 11168,
+    "consume_throw": 3424,
+    "invariant_0": 6784,
+    "invariant_1": 7808,
+    "limit_in_error": 1536,
+    "limit_out_error": 1616,
+    "multi": 4992
+  },
+  "results_sha256": "bc0a9a85e38801150a0bc717d02fd8c5b0d320809b7a7c104dab8a84d547d140"
+}

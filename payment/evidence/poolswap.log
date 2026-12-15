@@ -1,0 +1,48 @@
+{
+  "cases": 49864,
+  "cases_sha256": "7d6060605a86fad0350d3e8cbbeb1336564ecd9ce18101a5cab33e46f51314d6",
+  "control_disagreements": {
+    "convert_in": 6085,
+    "convert_out": 3621,
+    "difference_out": 1079,
+    "fee": 8978,
+    "fee_out": 3393,
+    "max": 12112,
+    "mode": 405,
+    "product_in": 1719,
+    "product_out": 1552,
+    "ratio_in": 2286,
+    "ratio_out": 2294,
+    "sum_in": 1596,
+    "tie": 19
+  },
+  "different_across_scales": 2835,
+  "groups": {
+    "bounds": 16168,
+    "fib": 6272,
+    "generated": 6144,
+    "scale": 1568,
+    "small": 19712
+  },
+  "operations": {
+    "initial": 784,
+    "max_out": 784,
+    "sequence": 6272,
+    "swap_in": 21012,
+    "swap_out": 21012
+  },
+  "results": {
+    "integral": 16580,
+    "iou": 10356,
+    "maximum": 12216,
+    "scale_error": 964,
+    "swap_error": 176,
+    "zero": 9572
+  },
+  "results_sha256": "5deb6e087f8a430b3bc79abe4f3a386867f1f8a6d901ae380019ed4f26551df7",
+  "scale_differences": {
+    "0": 2816,
+    "1": 202,
+    "2": 1
+  }
+}

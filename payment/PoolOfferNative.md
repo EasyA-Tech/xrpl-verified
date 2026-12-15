@@ -1,0 +1,5 @@
+# Offer limits and consumption
+
+The [Lean fixture](pooloffer-test/PoolOfferFixture.lean) and [C++ adapter](pooloffer-test/pooloffer.cpp.in) compared offer operations from the [pinned implementation](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/paths/AMMOffer.cpp). Both optimization levels agreed on all 14,592 cases, including 3,424 rejected consumption requests. The fixtures cover 3,456 consumption rows, 4,224 limit rows, 3,072 multipath rows and 3,840 relative-distance rows. The [evidence](evidence/pooloffer.log) includes fifteen controlled changes. Each changed at least one result.
+
+The multipath ceiling operations return scripted amounts or an error. This checks the arguments selected, propagation and dispatch. It leaves general ceiling arithmetic outside that comparison. The [rounding model](PoolOfferRound.lean) separately proves a decode property for normalized rates. The consumption check records flags for one call. The adapter supplies the enclosing context, qualities and rules. It does not commit balances to a ledger.

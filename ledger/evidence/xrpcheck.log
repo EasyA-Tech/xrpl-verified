@@ -1,0 +1,56 @@
+{
+  "build": {
+    "-290": 288,
+    "-291": 3456,
+    "-94": 448,
+    "-96": 1536,
+    "0": 288,
+    "144": 128
+  },
+  "cases": 21784,
+  "cases_sha256": "e1ea428511c00cdfcac28c1dc5a9a44cfe18f27716b71cfb44e1b091d0884af8",
+  "control_disagreements": {
+    "covered": 85,
+    "deep": 660,
+    "equality": 8,
+    "forward": 320,
+    "index": 432,
+    "issue": 36,
+    "lp": 364,
+    "middle": 384,
+    "mismatch": 920,
+    "mpt": 28,
+    "pseudo": 1407,
+    "reduction": 287,
+    "repeat": 576,
+    "reverse": 384,
+    "side": 188,
+    "sponsor": 186,
+    "validation": 320
+  },
+  "events": {
+    "clipped": 704,
+    "equal": 8,
+    "forward": 1400,
+    "positive": 1835,
+    "reduced": 64,
+    "reverse": 1680,
+    "send_failed": 1540,
+    "valid": 1080,
+    "valid_mismatch": 920,
+    "validate": 1680
+  },
+  "freeze": {
+    "-94": 2404,
+    "0": 1620,
+    "144": 72
+  },
+  "groups": {
+    "build": 6144,
+    "equality": 64,
+    "freeze": 4096,
+    "movement": 4760,
+    "reserve": 6720
+  },
+  "results_sha256": "929160b386e8ac759ee640d76cd5f0afb3db1a749ffba23450f97755d00e62cd"
+}

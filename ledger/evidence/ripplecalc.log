@@ -1,0 +1,38 @@
+{
+  "cases": 20073,
+  "cases_sha256": "a2f39d144524b343bdd95f1924ea932e0e969a1985a4ce0caaff28a2932e2f61",
+  "codes": {
+    "-94": 576,
+    "0": 5376,
+    "101": 12969,
+    "128": 576,
+    "144": 576
+  },
+  "control_disagreements": {
+    "child": 14121,
+    "currency": 469,
+    "default": 1689,
+    "domain": 15942,
+    "exception": 576,
+    "issuer": 784,
+    "mode": 20073,
+    "order": 3864,
+    "partial": 18384,
+    "quality": 3864,
+    "token": 50,
+    "zero": 534
+  },
+  "events": {
+    "child_applied": 19497,
+    "exceptions": 576,
+    "implicit": 534,
+    "no_options": 1689,
+    "quality": 3864
+  },
+  "groups": {
+    "assets": 4800,
+    "flags": 12393,
+    "publication": 2880
+  },
+  "results_sha256": "d176bb36578252c7489bf1b304cfae9be3b9193fb4583ebb9833be0e939ca1aa"
+}

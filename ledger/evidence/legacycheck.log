@@ -1,0 +1,31 @@
+{
+  "cases": 52192,
+  "cases_sha256": "f73c97e5f94946e7df001025da6d286718eab04eef0bf93d171170fec435e761",
+  "control_disagreements": {
+    "align": 17856,
+    "as_amount": 48288,
+    "directed": 9365,
+    "division": 23440,
+    "factor": 46940,
+    "nearest": 10968,
+    "nudge": 1092,
+    "parity": 416,
+    "switch": 13639,
+    "tie": 1267
+  },
+  "different_across_profiles": 1509,
+  "division_differences": 13639,
+  "groups": {
+    "bounds": 12000,
+    "decimal": 24960,
+    "generated": 6400,
+    "small": 8832
+  },
+  "results": {
+    "legacy_error": 6256,
+    "parity": 3552,
+    "product_error": 3926,
+    "rounded_quotient_zero": 368
+  },
+  "results_sha256": "bf0628e89fc662305de3df4882bf3b720a483179413d36aff811611e51c4795a"
+}

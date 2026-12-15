@@ -1,0 +1,16 @@
+(set-logic QF_UFBV)
+; benchmark generated from python API
+(set-info :status unknown)
+(declare-fun bv () (_ BitVec 32))
+(declare-fun bt () (_ BitVec 1))
+(declare-fun av () (_ BitVec 32))
+(declare-fun at () (_ BitVec 1))
+(assert
+ (let ((?x118 (ite (= (concat at av) (concat bt bv)) (_ bv1 64) (_ bv0 64))))
+(let (($x2670 (= (bvxor ((_ extract 31 1) av) ((_ extract 31 1) bv)) (_ bv0 31))))
+(let (($x3918 (or (not (= (= ((_ extract 0 0) av) (_ bv1 1)) (= ((_ extract 0 0) bv) (_ bv1 1)))) (not (and $x2670 (= (= at (_ bv1 1)) (= bt (_ bv1 1))))))))
+(let ((?x1433 (ite $x3918 (_ bv0 64) (_ bv1 64))))
+(let (($x2080 (or (and true (and (distinct ?x1433 ?x118) true)))))
+(let (($x268 (not (or true))))
+(or $x268 $x2080))))))))
+(check-sat)

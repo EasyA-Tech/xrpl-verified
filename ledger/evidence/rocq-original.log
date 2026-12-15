@@ -1,0 +1,15 @@
+== 1/5 the binary
+   sha256 b7335d41d947f9aba48913556f7b42dd2926a9b50041ec649b9ee05f5825b257
+== 2/5 the memory image is that binary
+   identical
+== 3/5 the proofs
+   Rocq accepted every file
+== 4/5 the axioms
+   14 primitives, all on the allow-list; 8 specification theorems depend on nothing
+== 5/5 sanity run of the binary
+   1. whole program: 20005 launches, all exited with status 0
+   2. eff_close_time: 200000 random inputs, all equal to the spec
+   3. mutant without the previous-close horizon check: illegal instruction 0xc0001073 at pc 0x11138
+      the same input on the real binary: exited with status 0
+   4. mutant without the close-time horizon check: 20000 launches, all exited with status 0
+== all checks passed

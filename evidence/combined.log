@@ -1,0 +1,12 @@
+add_fits 0x1117c 15 instructions
+add_value 0x111b8 15 instructions
+sub_fits 0x111f4 15 instructions
+sub_value 0x11230 15 instructions
+Loaded 872 modules. Reused 807
+Combined dependency audit passed for 10878 results.
+Replaying kernel declarations
+Kernel replay checked 58586 safe declarations in 872 modules including 10878 named theorems. It skipped 46568 unsafe or partial entries.
+Matched poolswap
+Matched pooloffer
+Matched poolflow
+Matched roundtrip

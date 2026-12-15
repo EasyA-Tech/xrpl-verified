@@ -1,0 +1,122 @@
+{
+  "elf_sha256": "53bd27d98f0374477fc59737d4be300889be7efaa260d372dd7ed8a495caaa43",
+  "z3": "4.13.4",
+  "functions": {
+    "reset_code": {
+      "start": "0x11000",
+      "instructions": 50,
+      "terminal_guards": 22,
+      "query_result": "unsat"
+    },
+    "reset_fee": {
+      "start": "0x110c8",
+      "instructions": 53,
+      "terminal_guards": 38,
+      "query_result": "unsat"
+    },
+    "reset_balance": {
+      "start": "0x1119c",
+      "instructions": 55,
+      "terminal_guards": 38,
+      "query_result": "unsat"
+    },
+    "reset_present": {
+      "start": "0x11278",
+      "instructions": 62,
+      "terminal_guards": 57,
+      "query_result": "unsat"
+    },
+    "reset_sequence": {
+      "start": "0x11370",
+      "instructions": 48,
+      "terminal_guards": 18,
+      "query_result": "unsat"
+    },
+    "reset_count": {
+      "start": "0x11430",
+      "instructions": 39,
+      "terminal_guards": 10,
+      "query_result": "unsat"
+    },
+    "reset_count_present": {
+      "start": "0x114cc",
+      "instructions": 43,
+      "terminal_guards": 22,
+      "query_result": "unsat"
+    },
+    "reset_ticket": {
+      "start": "0x11578",
+      "instructions": 41,
+      "terminal_guards": 18,
+      "query_result": "unsat"
+    },
+    "reset_proposal": {
+      "start": "0x1161c",
+      "instructions": 41,
+      "terminal_guards": 18,
+      "query_result": "unsat"
+    },
+    "reset_updates": {
+      "start": "0x116c0",
+      "instructions": 58,
+      "terminal_guards": 37,
+      "query_result": "unsat"
+    },
+    "reset_discard": {
+      "start": "0x117a8",
+      "instructions": 2,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "claim_code": {
+      "start": "0x117b0",
+      "instructions": 63,
+      "terminal_guards": 46,
+      "query_result": "unsat"
+    },
+    "claim_fee": {
+      "start": "0x118ac",
+      "instructions": 53,
+      "terminal_guards": 38,
+      "query_result": "unsat"
+    },
+    "claim_scope": {
+      "start": "0x11980",
+      "instructions": 44,
+      "terminal_guards": 30,
+      "query_result": "unsat"
+    },
+    "claim_checked_fee": {
+      "start": "0x11a30",
+      "instructions": 67,
+      "terminal_guards": 198,
+      "query_result": "unsat"
+    },
+    "claim_checked_code": {
+      "start": "0x11b3c",
+      "instructions": 44,
+      "terminal_guards": 30,
+      "query_result": "unsat"
+    }
+  },
+  "negative_controls": {
+    "reset_fee": {
+      "pc": "0x11180",
+      "original": "0x40d585b3",
+      "modified": "0xd585b3",
+      "query_result": "sat"
+    },
+    "reset_sequence": {
+      "pc": "0x11424",
+      "original": "0x150813",
+      "modified": "0x250813",
+      "query_result": "sat"
+    },
+    "claim_code": {
+      "pc": "0x11868",
+      "original": "0xf4a50513",
+      "modified": "0xf4b50513",
+      "query_result": "sat"
+    }
+  }
+}

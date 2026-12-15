@@ -1,0 +1,40 @@
+{
+  "accepted": {
+    "boundary": 77,
+    "elements": 224,
+    "paths": 868,
+    "tags": 11,
+    "truncated": 0
+  },
+  "cases": 2513,
+  "cases_sha256": "eef8a60eb5dfd406be68ab5c29b3d6409d9a602dd1e24e5e2e61a25c50d1d943",
+  "control_disagreements": {
+    "account": 853,
+    "boundary": 621,
+    "currency": 644,
+    "empty": 245,
+    "force": 25,
+    "invalid": 180,
+    "issuer": 853,
+    "mixed": 4,
+    "mpt": 644,
+    "separator": 467,
+    "terminator": 1180,
+    "width": 1173
+  },
+  "events": {
+    "multi": 467,
+    "nodes": 2268,
+    "normalized": 465,
+    "trailing": 434,
+    "zero_tag": 91
+  },
+  "groups": {
+    "boundary": 321,
+    "elements": 224,
+    "paths": 868,
+    "tags": 256,
+    "truncated": 844
+  },
+  "results_sha256": "2710b8c0ee7de6ebeb8d3eef89937edaa2eda1cc42532ac80397e2922de6d027"
+}

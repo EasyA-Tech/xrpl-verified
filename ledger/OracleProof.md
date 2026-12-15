@@ -1,0 +1,38 @@
+# Oracle histories from packet bytes to ledger rows
+
+[`OracleBytes.combined`](proofs/OracleBytes.lean) proves a statement about **any finite list** of supported OracleSet and OracleDelete packets. The oracle row recovered by following the modeled proof path from the new SHAMap root agrees with the row computed by the transaction model. The proof tracks the same documents, their owner counts and their price history through the entire list. It admits failed and discarded attempts.
+
+[Transaction bytes](OracleRecord.md) · [Admission and reserve checks](OracleAdmission.md) · [Series changes](OracleSeries.md) · [C++ comparison](OracleNative.md) · [Six-packet example](proofs/OracleExample.lean)
+
+## A concrete consequence
+
+Every price in a live document that began absent comes from the **most recent retained OracleSet for that document**. An omitted pair can remain in the list but loses both the prior price and its scale. An explicit pair without a price removes the key. A zero price is still a price. The proof concerns the stored fields. It makes no assertion about the accuracy of a published price or what an external aggregator reports.
+
+The following is a [checked example](proofs/OracleExample.lean) with one document. The observed balance is 120 drops, the base reserve is 100 and each owner unit costs 10. All six packets enter with synthetic signature and ID observations. The document starts absent with no owner units.
+
+| Attempt | Observation | Retained state | Owner units |
+|---|---|---|---:|
+| Create five pairs | Accepted at Unix time 1,700,000,000 | All five carry prices | 1 |
+| Add a sixth pair | Accepted at 1,700,000,010 | The first five keys remain with their prices cleared | 2 |
+| Reuse the same time | Result 188, invalid update time | Unchanged | 2 |
+| Delete | Inner operation succeeds, enclosing operation discards the write | Unchanged | 2 |
+| Delete again | Retained | Absent | 0 |
+| Recreate | Accepted at 1,699,999,990 | One priced pair | 1 |
+
+The example proves that strict time increase holds **while a record remains live**. Deletion ends that history. A new record can carry an earlier time within the allowed window. The example proves the address separation condition for its one-element scope even with an arbitrary hash function. This only concerns that scope.
+
+## How the proof fits together
+
+1. [`OracleBytes.parse_iff`](proofs/OracleBytes.lean) gives both directions of packet acceptance in the supported binary profile. Each parsed item retains its associated observations, and re-encoding all packets reproduces the original inputs. The event constructor sets the fee, key, signature and sequence from the packet. It passes the exact signing bytes to the supplied validity function. [`OracleDispatch.run_iff`](proofs/OracleDispatch.lean) joins the specialized preflight to the common dispatcher and PriceOracle rule.
+2. [`OracleExec.reconcile`](proofs/OracleExec.lean) equates the preclaim pair count to the retained data length for a successful set on a row with distinct keys. The requested change equals the difference between old and new reserve units. [`OracleApply`](proofs/OracleApply.lean) separates failure codes and retained effects for [create and update](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/transactors/oracle/OracleSet.cpp#L217-L342) and [deletion](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/transactors/oracle/OracleDelete.cpp#L53-L89). Any failed specialized operation restores this projection. It may still incur other effects outside the model.
+3. [`OracleRow.set_success`](proofs/OracleRow.lean) preserves owner and document binding, valid byte-string lengths, one to ten distinct currency pairs and legal scale use. The update keeps the old provider, asset class and page and replaces the URI only if provided. The two fix amendments control missing document IDs and initial sort order. [`OracleLedger.coherent`](proofs/OracleLedger.lean) keeps the owner-directory page map aligned with these rows. The common dispatcher, specialized operations and the external retention decision must all allow a write. Dry runs leave this projection unchanged.
+4. [`OracleCounters.residual`](proofs/OracleCounters.lean) subtracts the reserve units represented by the listed documents from each account's owner count. That residual is preserved. [`OracleHistory.accounting`](proofs/OracleHistory.lean) derives every intermediate counter bound and the final change by account. [`closed_zero`](proofs/OracleHistory.lean) gives zero net change for any document absent at both ends. [`charged_after`](proofs/OracleCounters.lean) separately relates the preclaim balance comparison to recomputing the reserve on the post-change counts under the displayed no-clipping premise. This uses the preclaim balance.
+5. [`OracleOrigin.provenance`](proofs/OracleOrigin.lean) tracks a packet and close time independently of the row contents. It overwrites this pair only for retained writes to that document and clears it on deletion. The forward and reverse implications account for all priced entries. Each accepted timestamp falls within 300 seconds of the supplied close time after epoch conversion.
+6. [`OracleWidths.width`](proofs/OracleWidths.lean) proves the result fits the record codec from the prior row, decoded input and page bound. [`OracleStore.next`](proofs/OracleStore.lean) proves a canonical tree remains linked to the typed projection. It writes a serialized record on creation or update and removes the leaf on deletion. Every other address retains its old bytes. [`OracleStore.path`](proofs/OracleStore.lean) then relates the extracted proof path to the resulting typed row. [Proof soundness for an independently supplied path](proofs/OracleKey.lean) separately requires a local no-collision assumption.
+
+## Exact boundary
+
+- The [wire profile](OracleRecord.md) covers single-signature transactions with a native fee, sequence and the listed common fields. Explicit default scale zero, optional common fields, multisigning and sponsored oracle records are outside this encoding. Malformed packets that fail the restricted parser are outside the history theorem. The general decoded model handles additional input cases.
+- The initial state must have coherent keys, well-formed rows, matching owner pages and a canonical account-state tree containing the corresponding values at the scoped addresses. Each account has a duplicate-free finite list of tracked document IDs. Their addresses must be distinct. Every attempted document is in scope. The residual count covers sponsored objects and leaves room for two units per scoped document within the 32-bit counter. This sufficient condition may exclude otherwise usable ledgers.
+- Metadata values and inserted page numbers must fit their fields. The packet sequence and fee are decoded, but sequence consumption, fee debits, other common claim checks and ledger-close order remain outside this model. It uses supplied rule snapshots, close times, account observations, fees, signature validity, zero-ID results, directory outcomes, prior-transaction metadata and enclosing retain or discard decisions. The model uses the same oracle row for claim and application. It separately tracks account and page changes and writes only the **oracle leaves** to its tree. Other ledger entries, including AccountRoot, do not receive the corresponding physical writes here.
+- The [17,054-case comparison](OracleNative.md) checks extracted release code with adapters. A semantic proof of C++ correspondence, cryptographic assumptions, external data accuracy and live validator behavior remains open.

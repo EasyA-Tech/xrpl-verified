@@ -1,0 +1,471 @@
+// Synthetic in-memory observations for selected DelegateSet and permission methods.
+#include <algorithm>
+#include <cstdint>
+#include <format>
+#include <functional>
+#include <iostream>
+#include <limits>
+#include <map>
+#include <memory>
+#include <optional>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <type_traits>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+#include <variant>
+
+namespace xrpl {
+using TER = int;
+using NotTEC = int;
+using U32 = std::uint32_t;
+using U64 = std::uint64_t;
+using UInt256 = U32;  // feature identifiers are equality labels
+using Page = std::optional<U64>;
+@@ter@@
+@@success@@
+@@limit@@
+@@flags@@
+[[noreturn]] void invalid() { throw std::logic_error("unexpected fixture operation"); }
+template<class T, class V> constexpr T safeCast(V v) { return static_cast<T>(v); }
+template<class T> [[noreturn]] void Throw(std::string message) { throw T(message); }
+#define XRPL_ASSERT(x,msg) do { if (!(x)) invalid(); } while (0)
+#define JLOG(x) (x)
+struct Sink { template<class T> Sink& operator<<(T const&) { return *this; } };
+namespace beast { struct Journal { Sink fatal() const { return {}; } }; }
+
+struct OptField { U32 code; };
+struct Field {
+    U32 code;
+    OptField operator~() const { return {code}; }
+    auto operator<=>(Field const&) const = default;
+};
+struct Issue {
+    U32 currency,account;
+    U32 getIssuer() const { return account; }
+    bool operator==(Issue const&) const = default;
+};
+struct MPTIssue {
+    U32 seq,issuer;
+    U32 getIssuer() const { return issuer; }
+    bool operator==(MPTIssue const&) const = default;
+};
+template<class T> constexpr bool kIsIssueV=std::is_same_v<T,Issue>;
+template<class T> constexpr bool kIsMptissueV=std::is_same_v<T,MPTIssue>;
+template<class T> concept ValidIssueType=kIsIssueV<T> || kIsMptissueV<T>;
+struct Asset {
+    std::variant<Issue,MPTIssue> data;
+    bool operator==(Asset const&) const = default;
+    auto const& value() const { return data; }
+    template<class M,class I> int visit(M m,I i) const {
+        if (auto p=std::get_if<MPTIssue>(&data)) return m(*p);
+        return i(std::get<Issue>(data));
+    }
+};
+bool isXRP(Asset const& a) { return a.data==Asset{Issue{0,0}}.data; }
+struct STAmount {
+    struct Unchecked {};
+    Field name{};
+    Asset a{};
+    U64 m=0;
+    int e=0;
+    bool neg=false;
+    Unchecked tag{};
+    bool negative() const { return neg; }
+    bool native() const { return isXRP(a); }
+    int exponent() const { return e; }
+    U64 mantissa() const { return m; }
+    Asset const& asset() const { return a; }
+    U32 getIssuer() const { return std::get<Issue>(a.data).account; }
+    Field getFName() const { return name; }
+    template<class T> T& get() { return std::get<T>(a.data); }
+    template<class T> T const& get() const { return std::get<T>(a.data); }
+};
+@@amount@@
+namespace beast { struct Zero {}; constexpr Zero kZero{}; }
+bool operator>(STAmount const& n,beast::Zero) { return !n.negative() && n.mantissa()!=0; }
+bool operator<(STAmount const& n,beast::Zero) { return n.negative() && n.mantissa()!=0; }
+
+struct AmountField : Field {};
+@@fields@@
+enum Style { SoeRequired, SoeOptional };
+struct SOElement { Field name; Style style; };
+struct SOTemplate {
+    std::vector<SOElement> fields;
+    SOTemplate(std::vector<SOElement> f, std::vector<SOElement> const& common) : fields(f) {
+        fields.insert(fields.end(), common.begin(),common.end());
+    }
+    int getIndex(Field name) const {
+        for (int i=0; i<static_cast<int>(fields.size()); ++i)
+            if (fields[i].name == name) return i;
+        return -1;
+    }
+};
+struct TxFormats { static std::vector<SOElement> const& getCommonFields(); };
+@@common@@
+@@settings@@
+@@features@@
+constexpr UInt256 fixCleanup3_4_0=500;
+struct Rules {
+    U32 mode;
+    bool enabled(UInt256 id) const {
+        if (mode==0) return false;
+        if (mode==1) return true;
+        if (mode==2) return id==featureMPTokensV1;
+        if (mode==3) return id==featureSponsor;
+        invalid();
+    }
+};
+enum TxType : std::uint16_t {
+#define TRANSACTION(tag,value,...) tag=value,
+@@txKinds@@
+#undef TRANSACTION
+};
+@@permissionHeader@@
+
+struct Value {
+    U32 n;
+    U32 operator[](Field f) const { if (f!=sfPermissionValue) invalid(); return n; }
+};
+using Values = std::vector<Value>;
+constexpr int STI_NOTPRESENT = 0;
+struct InputField {
+    Field name;
+    int getSType() const { return name.code ? (name.code >> 16) : STI_NOTPRESENT; }
+    Field getFName() const { return name; }
+};
+class STTx : public std::vector<InputField> {
+public:
+    U32 dst=0;
+    STAmount amount,send;
+    STAmount const& getFieldAmount(Field f) const {
+        if (f==sfLimitAmount || f==sfAmount) return amount;
+        invalid();
+    }
+    STAmount const& operator[](AmountField) const { return send; }
+    bool isFieldPresent(Field f) const {
+        return std::ranges::any_of(*this,[&](auto x){return x.name==f;});
+    }
+    U32 account=10, target=20, flags=0, delegate=0;
+    TxType kind=ttDELEGATE_SET;
+    Values list;
+    U32 operator[](Field f) const {
+        if (f==sfAccount) return account;
+        if (f==sfDestination) return dst;
+        if (f==sfAuthorize) return target;
+        invalid();
+    }
+    std::optional<U32> operator[](OptField f) const {
+        if (f.code!=sfDelegate.code) invalid();
+        if (delegate) return delegate;
+        return {};
+    }
+    Values const& getFieldArray(Field f) const { if (f!=sfPermissions) invalid(); return list; }
+    TxType getTxnType() const { return kind; }
+    U32 getFlags() const { return flags; }
+};
+@@permissionMethods@@
+
+struct Keylet {
+    enum Kind {Account,Directory,Delegate,Line} kind;
+    U32 a,b,c=0;
+    auto operator<=>(Keylet const&) const = default;
+};
+namespace keylet {
+Keylet trustLine(U32 a,U32 b,U32 c) { return {Keylet::Line,std::min(a,b),std::max(a,b),c}; }
+Keylet account(U32 a) { return {Keylet::Account,a,0}; }
+Keylet ownerDir(U32 a) { return {Keylet::Directory,a,0}; }
+Keylet delegate(U32 a,U32 b) { return {Keylet::Delegate,a,b}; }
+}
+struct SLE {
+    using Ref=std::shared_ptr<SLE>;
+    using ConstRef=std::shared_ptr<SLE const>;
+    STAmount low,high,balance;
+    STAmount const& getFieldAmount(Field f) const {
+        if (f==sfLowLimit) return low;
+        if (f==sfHighLimit) return high;
+        if (f==sfBalance) return balance;
+        invalid();
+    }
+    Keylet k;
+    explicit SLE(Keylet key) : k(key) {}
+    Keylet key() const { return k; }
+    Values list;
+    bool pseudo=false;
+    std::map<Field,U64> fields;
+    U64& operator[](Field f) { return fields[f]; }
+    Page operator[](OptField f) const {
+        auto it=fields.find(Field{f.code});
+        if (it==fields.end()) return {};
+        return it->second;
+    }
+    void setAccountID(Field name,U32 n) { fields[name]=n; }
+    void setFieldArray(Field name,Values const& xs) { if(name!=sfPermissions) invalid(); list=xs; }
+    Values const& getFieldArray(Field name) const { if(name!=sfPermissions) invalid(); return list; }
+};
+bool isPseudoAccount(SLE::ConstRef a) { return a->pseudo; }
+U32 describeOwnerDir(U32 a) { return a; }
+struct ApplyView {
+    SLE::Ref row,owner,target,line;
+    Rules amendments{};
+    Rules rules() const { return amendments; }
+    U32 reserve=0, sponsor=0, to=20;
+    int delta=0;
+    Page page,destPage;
+    bool remove=true,removeDest=true;
+    SLE::Ref peek(Keylet k) const {
+        if (k.kind==Keylet::Line) {
+            if (line && k!=line->key()) invalid();
+            return line;
+        }
+        if (k==keylet::account(10)) return owner;
+        if (k==keylet::account(to)) return target;
+        if (k==keylet::delegate(10,to)) return row;
+        invalid();
+    }
+    SLE::ConstRef read(Keylet k) const { return peek(k); }
+    bool exists(Keylet k) const { return bool(peek(k)); }
+    Page dirInsert(Keylet k,Keylet entry,U32 desc) {
+        if (entry!=keylet::delegate(10,to) || desc!=k.a || row) invalid();
+        if (k==keylet::ownerDir(10)) return page;
+        if (k==keylet::ownerDir(to)) return destPage;
+        invalid();
+    }
+    bool dirRemove(Keylet k,U64 p,Keylet entry,bool keep) {
+        if (!row || row->key()!=entry || keep) invalid();
+        if (k==keylet::ownerDir(10) && p==row->fields.at(sfOwnerNode)) return remove;
+        if (k==keylet::ownerDir(to) && p==row->fields.at(sfDestinationNode)) return removeDest;
+        invalid();
+    }
+    void insert(SLE::Ref a) { if (row) invalid(); row=a; }
+    void update(SLE::Ref a) { if (a!=row) invalid(); }
+    void erase(SLE::Ref a) { if (a!=row) invalid(); row.reset(); }
+};
+using ReadView=ApplyView;
+struct Reserve { int ownerCountDelta; };
+TER checkReserve(ApplyView& v,SLE::Ref a,U64,Reserve r,beast::Journal) {
+    if (a!=v.owner || r.ownerCountDelta!=1) invalid();
+    return v.reserve;
+}
+void increaseOwnerCount(ApplyView& v,SLE::Ref a,int n,beast::Journal) {
+    if (a!=v.owner) invalid();
+    v.delta+=n;
+}
+void decreaseOwnerCountForObject(ApplyView& v,SLE::Ref a,SLE::Ref r,int n,beast::Journal) {
+    if (a!=v.owner || r!=v.row) invalid();
+    v.delta-=n;
+}
+void addSponsorToLedgerEntry(ApplyView& v,SLE::Ref a) {
+    if (v.sponsor) a->setAccountID(sfSponsor,v.sponsor);
+}
+struct PreflightContext { STTx const& tx; Rules rules; };
+struct PreclaimContext { STTx const& tx; ReadView const& view; };
+struct ApplyContext {
+    STTx const& tx;
+    ApplyView& v;
+    beast::Journal journal{};
+    ApplyView& view() { return v; }
+    ApplyView& getApplyViewContext() { return v; }
+};
+struct DelegateSet {
+    ApplyContext ctx_;
+    U32 accountID_=10;
+    beast::Journal j_{};
+    U64 preFeeBalance_=0;
+    ApplyView& view() { return ctx_.view(); }
+    static NotTEC preflight(PreflightContext const&);
+    static TER preclaim(PreclaimContext const&);
+    TER doApply();
+    static TER deleteDelegate(ApplyView&,SLE::Ref,beast::Journal);
+};
+@@set@@
+@@utils@@
+using Granular=std::unordered_set<GranularPermissionType>;
+struct Transactor {
+    static NotTEC checkPermission(ReadView const&,STTx const&,Granular&);
+@@invoke@@
+};
+@@checker@@
+struct Payment { static NotTEC checkGranularSemantics(ReadView const&,STTx const&,Granular const&); };
+struct TrustSet { static NotTEC checkGranularSemantics(ReadView const&,STTx const&,Granular const&); };
+@@payment@@
+@@trust@@
+struct Semantics {
+    static inline NotTEC result;
+    static inline int calls;
+    static NotTEC checkGranularSemantics(ReadView const&,STTx const&,Granular const& g) {
+        if (g.empty()) invalid();
+        ++calls;
+        return result;
+    }
+};
+Values values(std::istream& in) {
+    U32 n,v;
+    if (!(in>>n)) invalid();
+    Values ret;
+    for (U32 i=0; i<n; ++i) {
+        if (!(in>>v)) invalid();
+        ret.push_back({v});
+    }
+    return ret;
+}
+Page optionalPage(U64 n) { if (n) return n-1; return {}; }
+SLE::Ref prior(U32 to,U32 state,U32 sponsor,Values const& list) {
+    if (!state) return {};
+    auto r=std::make_shared<SLE>(keylet::delegate(10,to));
+    r->setAccountID(sfAccount,10);
+    r->setAccountID(sfAuthorize,to);
+    (*r)[sfOwnerNode]=7;
+    if (state==2) (*r)[sfDestinationNode]=9;
+    if (sponsor) r->setAccountID(sfSponsor,sponsor);
+    r->list=list;
+    return r;
+}
+void printRow(SLE::Ref r) {
+    if (!r) { std::cout << " 0"; return; }
+    auto d=(*r)[~sfDestinationNode];
+    std::cout << " 1 " << r->fields.at(sfAccount) << " " << r->fields.at(sfAuthorize)
+              << " " << r->fields.at(sfOwnerNode) << " " << (d ? *d+1:0) << " "
+              << (*r)[~sfSponsor].value_or(0) << " " << r->list.size();
+    for (auto val : r->list) std::cout << " " << val.n;
+}
+void setCase(char mode,std::istream& in) {
+    STTx tx;
+    ApplyView v;
+    U32 rules,state,previous,owner,target,pseudo;
+    U64 p,q;
+    if (!(in >> rules >> tx.target >> state >> previous >> owner >> target >> pseudo
+             >> v.reserve >> p >> q >> v.sponsor >> v.remove >> v.removeDest)) invalid();
+    tx.list=values(in);
+    v.to=tx.target;
+    v.page=optionalPage(p);
+    v.destPage=optionalPage(q);
+    if (owner) v.owner=std::make_shared<SLE>(keylet::account(10));
+    if (target) {
+        v.target=std::make_shared<SLE>(keylet::account(tx.target));
+        v.target->pseudo=pseudo;
+    }
+    v.row=prior(tx.target,state,previous,{{1},{65537}});
+    auto before=v.row ? std::make_shared<SLE>(*v.row):SLE::Ref{};
+    int f=999,c=999,a=999;
+    if (mode=='S') {
+        f=DelegateSet::preflight({tx,{rules}});
+        if (!f) c=DelegateSet::preclaim({tx,v});
+    }
+    if (mode=='A' || c==0) a=DelegateSet{{tx,v}}.doApply();
+    if (mode=='D') a=DelegateSet::deleteDelegate(v,v.row,{});
+    std::cout << f << " " << c << " " << a << " " << (a==0 ? v.delta:0);
+    printRow(a==0 ? v.row:before);
+}
+void query(std::istream& in) {
+    STTx tx;
+    ApplyView v;
+    U32 kind,semantic,present;
+    if (!(in >> tx.delegate >> present >> kind >> tx.flags >> semantic)) invalid();
+    tx.kind=static_cast<TxType>(kind);
+    v.row=prior(20,present,0,values(in));
+    // An absent slot is always skipped, including when no permission is held.
+    tx.push_back({Field{0}});
+    for (auto value : values(in)) tx.push_back({Field{value.n}});
+    auto const& p=Permission::getInstance();
+    auto held=getGranularPermission(v.row,tx.kind);
+    auto sandbox=p.checkGranularSandbox(tx,held);
+    Granular used;
+    auto raw=Transactor::checkPermission(v,tx,used);
+    Semantics::result=semantic ? NotTEC(terNO_DELEGATE_PERMISSION):NotTEC(tesSUCCESS);
+    Semantics::calls=0;
+    auto final=Transactor::invokeCheckPermission<Semantics>(v,tx);
+    std::vector<U32> sorted(held.begin(),held.end());
+    std::ranges::sort(sorted);
+    std::cout << checkTxPermission(v.row,tx) << " " << p.hasGranularPermissions(tx.kind)
+              << " " << sandbox << " " << raw << " " << !used.empty() << " "
+              << final << " " << Semantics::calls << " " << sorted.size();
+    for (auto g : sorted) std::cout << " " << g;
+}
+STAmount amount(Field name, Asset a, U32 id) {
+    constexpr U64 b=1000000000000000;
+    constexpr U64 m[]={0,3*b,3*b,2*b,4*b,3*b,3*b,3*b+1};
+    constexpr int e[]={-100,-15,-15,-15,-15,-14,-16,-15};
+    if (id>=8) invalid();
+    return {name,a,m[id],e[id],id==2};
+}
+void specific(char mode,std::istream& in) {
+    STTx tx;
+    ApplyView v;
+    tx.delegate=20;
+    U32 fix,asset,issuer,max,delivered,exists,raw,low,high,variant,shape;
+    if (!(in>>fix>>tx.dst>>asset>>issuer>>max>>delivered>>exists>>raw>>low>>high
+          >>variant>>tx.flags>>shape)) invalid();
+    v.amendments={fix};
+    auto held=values(in);
+    v.row=prior(20,!held.empty(),0,held);
+    if (exists) {
+        v.line=std::make_shared<SLE>(keylet::trustLine(tx.account,tx.dst,7));
+        U32 currency=variant==1 ? 8U:7U;
+        v.line->low=amount(sfLowLimit,Asset{Issue{currency,std::min(tx.account,tx.dst)}},low);
+        v.line->high=amount(sfHighLimit,Asset{Issue{currency,std::max(tx.account,tx.dst)}},high);
+        v.line->balance=amount(sfBalance,Asset{Issue{7,1}},raw);
+    }
+    auto add=[&](Field f) { tx.push_back({f}); };
+    int semantic,final;
+    if (mode=='P') {
+        tx.kind=ttPAYMENT;
+        Asset a=asset==0 ? Asset{Issue{0,0}}:
+            (asset==1 ? Asset{MPTIssue{4,issuer}}:Asset{Issue{7,issuer}});
+        tx.amount=amount(sfAmount,a,delivered);
+        add(sfDestination);
+        add(sfAmount);
+        if (max) {
+            tx.send=amount(sfSendMax,max==1 ? a:Asset{Issue{8,issuer}},1);
+            add(sfSendMax);
+        }
+        if (shape&1) add(sfInvoiceID);
+        if (shape&2) add(sfDestinationTag);
+        if (shape&4) add(sfCredentialIDs);
+        if (shape&8) add(sfPaths);
+        if (shape&16) add(sfDeliverMin);
+        if (shape&32) add(sfDomainID);
+        semantic=Payment::checkGranularSemantics(v,tx,getGranularPermission(v.row,tx.kind));
+        final=Transactor::invokeCheckPermission<Payment>(v,tx);
+    } else {
+        tx.kind=ttTRUST_SET;
+        tx.amount=amount(sfLimitAmount,Asset{Issue{7,tx.dst}},delivered);
+        add(sfLimitAmount);
+        if (shape&1) add(sfQualityIn);
+        if (shape&2) add(sfQualityOut);
+        semantic=TrustSet::checkGranularSemantics(v,tx,getGranularPermission(v.row,tx.kind));
+        final=Transactor::invokeCheckPermission<TrustSet>(v,tx);
+    }
+    std::cout << semantic << " " << final;
+}
+void registry(std::istream& in) {
+    U32 mode,value;
+    if (!(in>>mode>>value)) invalid();
+    auto const& p=Permission::getInstance();
+    auto whole=Permission::permissionToTxType(value);
+    auto granular=p.getGranularTxType(static_cast<GranularPermissionType>(value));
+    std::cout << p.isDelegable(value,{mode}) << " " << (whole ? *whole+1:0)
+              << " " << (granular ? *granular+1:0);
+}
+}  // namespace xrpl
+
+int main() {
+    std::ios::sync_with_stdio(false);
+    for (std::string line; std::getline(std::cin,line); ) {
+        std::istringstream in(line);
+        char mode;
+        if (!(in>>mode)) xrpl::invalid();
+        if (mode=='R') xrpl::registry(in);
+        else if (mode=='P'||mode=='T') xrpl::specific(mode,in);
+        else if (mode=='Q') xrpl::query(in);
+        else if (mode=='S'||mode=='A'||mode=='D') xrpl::setCase(mode,in);
+        else xrpl::invalid();
+        std::string extra;
+        if (in>>extra) xrpl::invalid();
+        std::cout << "\n";
+    }
+}

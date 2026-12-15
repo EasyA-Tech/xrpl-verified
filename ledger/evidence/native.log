@@ -1,0 +1,14 @@
+All 12 signing prefix selections matched the model.
+Length headers accepted 918745, rejected 11241. All 65025 field IDs round-tripped and matched expected bytes.
+The extracted quorum expression returns 16 with original 25 and effective 18.
+PASS binary32 model: 131072 scalar comparisons, 525825 direct pair comparisons.
+Differences from rational ceilings: 80%=0, 60%=5454, max=31353.
+Example: original 25, effective 18, C++ 16, rational 15.
+PASS C++ template cases: 8276 across 118 formats {'OK': 4593, 'MISSING': 955, 'DISALLOWED': 2680, 'DEFAULT': 48}
+PASS C++ fee settings cases: 6916 total, 211 accepted, 6705 rejected
+preflight native 21858 distinct cases, -O0 and -O2 exact matches, pinned control differences network=2074, depth=27, reserve=248
+encoding native 806 cases, 330 table bytes, -O0 and -O2 and integer oracle exact matches, pinned width-control differences=14
+batch native 39348 inner sequences and 1333 dispatch cases, -O0 and -O2, control differences=9830
+DID native 4881 distinct cases, -O0 and -O2 exact matches, pinned control differences reserve=516 length=2490
+PASS 5208 pause inputs, separate and fused, -O0 and -O2
+ValidAMM native 22176 cases, -O0 and -O2 exact verdict matches, pinned controls round=16 floor=48 delete=2632 precision=24 flag=32

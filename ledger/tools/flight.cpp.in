@@ -1,0 +1,483 @@
+// Harness for unchanged XRPL 3.5.0 preflight fragments inserted by flight_native.py.
+#include <algorithm>
+#include <cassert>
+#include <compare>
+#include <cstdint>
+#include <functional>
+#include <iostream>
+#include <memory>
+#include <optional>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+namespace xrpl {
+using std::uint32_t;
+using std::int64_t;
+using std::uint64_t;
+using Blob = std::vector<std::uint8_t>;
+using Slice = Blob;
+using NotTEC = int;
+using TER = int;
+
+@ter@
+@flags@
+@apply@
+@constants@
+enum TxType : std::uint16_t {
+#define TRANSACTION_INCLUDE 0
+#define TRANSACTION(tag,value,...) tag=value,
+@transaction_macros@
+#undef TRANSACTION
+#undef TRANSACTION_INCLUDE
+};
+@proxy@
+};
+
+struct XRPAmount {
+    int64_t v;
+    constexpr auto drops() const { return v; }
+    constexpr auto operator<=>(XRPAmount const&) const = default;
+    friend constexpr XRPAmount operator*(int64_t k, XRPAmount x) { return {k * x.v}; }
+};
+@xrp@
+
+enum class KeyType { Ed25519, Secp256k1 };
+Slice const& makeSlice(Blob const& x) { return x; }
+@keytype@
+
+// Synthetic observable for a dependency outside this check.
+bool isWeakEd25519Key(Slice const& x) {
+    Blob tag(33, 0);
+    tag[0] = 237;
+    tag[1] = 1;
+    return x == tag;
+}
+
+struct Sink {
+    template<class T> Sink& operator<<(T const&) { return *this; }
+};
+namespace beast {
+constexpr uint32_t kZero = 0;
+struct Journal {};
+}
+#define JLOG(...) Sink{}
+#define XRPL_ASSERT(cond, ...) assert(cond)
+template<class T, class U> T safeCast(U x) { return static_cast<T>(x); }
+template<class T, class U> T safeDowncast(U const& x) { return dynamic_cast<T>(x); }
+
+enum Type { STI_AMOUNT, STI_TRANSACTION, STI_LEDGERENTRY, STI_OBJECT, STI_ARRAY };
+struct STBase {
+    virtual Type getSType() const = 0;
+    virtual ~STBase() = default;
+};
+struct MPTIssue {};
+struct STAmount : STBase {
+@maxnative@
+    bool xrpFlag = true, mpt = false, neg = false;
+    int exp = 0;
+    uint64_t mag = 0;
+    Type getSType() const override { return STI_AMOUNT; }
+    bool native() const { return xrpFlag; }
+    bool negative() const { return neg; }
+    int exponent() const { return exp; }
+    uint64_t mantissa() const { return mag; }
+    template<class T> bool holds() const { return std::is_same_v<T,MPTIssue> && mpt; }
+    void setXRP(int64_t n) {
+        neg = n < 0;
+        mag = neg ? uint64_t(0) - uint64_t(n) : uint64_t(n);
+    }
+    XRPAmount xrp() const {
+        assert(native() && !neg && mag <= INT64_MAX);
+        return {int64_t(mag)};
+    }
+};
+@legal@
+
+template<int ID> struct Field {
+    Field<-ID> operator~() const { return {}; }
+};
+constexpr Field<1> sfNetworkID;
+constexpr Field<2> sfTransactionType;
+constexpr Field<3> sfSigningPubKey;
+constexpr Field<4> sfTxnSignature;
+constexpr Field<5> sfSigners;
+constexpr Field<6> sfSponsor;
+constexpr Field<7> sfSponsorFlags;
+constexpr Field<8> sfSponsorSignature;
+constexpr Field<9> sfAccount;
+constexpr Field<10> sfDelegate;
+constexpr Field<11> sfAccountTxnID;
+constexpr Field<12> sfSequence;
+constexpr Field<13> sfTicketSequence;
+constexpr Field<14> sfFee;
+
+struct STObject : STBase {
+    std::optional<Blob> key, signature;
+    std::optional<std::vector<STObject>> signers;
+    std::vector<std::reference_wrapper<STBase const>> fields;
+    uint32_t flags = 0;
+    TxType kind = ttPAYMENT;
+
+    Type getSType() const override { return STI_OBJECT; }
+    auto begin() const { return fields.begin(); }
+    auto end() const { return fields.end(); }
+    auto getFlags() const { return flags; }
+    bool isFlag(uint32_t f) const;
+    auto operator[](Field<-2>) const { return std::optional<std::uint16_t>{kind}; }
+    auto operator[](Field<-4>) const { return signature; }
+    auto operator[](Field<4>) const { return signature.value(); }
+    bool isFieldPresent(Field<3>) const { return key.has_value(); }
+    bool isFieldPresent(Field<4>) const { return signature.has_value(); }
+    bool isFieldPresent(Field<5>) const { return signers.has_value(); }
+    Blob getFieldVL(Field<3>) const { return key.value_or(Blob{}); }
+    auto const& getFieldArray(Field<5>) const { return signers.value(); }
+};
+
+struct STArray : STBase {
+    std::vector<STObject> entries;
+    Type getSType() const override { return STI_ARRAY; }
+    auto begin() const { return entries.begin(); }
+    auto end() const { return entries.end(); }
+};
+
+struct STTx : STObject {
+    uint32_t src = 7, id = 1, seq = 1;
+    std::optional<uint32_t> network, ticket, sponsor, sponsorFlags, delegate;
+    std::optional<STObject> sponsorSig;
+    bool prior = false, arrayOK = true;
+    STAmount fee;
+    using STObject::operator[];
+    using STObject::isFieldPresent;
+    Type getSType() const override { return STI_TRANSACTION; }
+    SeqProxy getSeqProxy() const;
+    TxType getTxnType() const { return kind; }
+    auto getTransactionID() const { return id; }
+    auto operator[](Field<-1>) const { return network; }
+    auto operator[](Field<9>) const { return src; }
+    auto operator[](Field<10>) const { return delegate.value(); }
+    auto at(Field<-13>) const { return ticket; }
+    bool isFieldPresent(Field<1>) const { return network.has_value(); }
+    bool isFieldPresent(Field<6>) const { return sponsor.has_value(); }
+    bool isFieldPresent(Field<7>) const { return sponsorFlags.has_value(); }
+    bool isFieldPresent(Field<8>) const { return sponsorSig.has_value(); }
+    bool isFieldPresent(Field<10>) const { return delegate.has_value(); }
+    bool isFieldPresent(Field<11>) const { return prior; }
+    auto getAccountID(Field<6>) const { return sponsor.value(); }
+    auto getAccountID(Field<9>) const { return src; }
+    auto getFieldU32(Field<7>) const { return sponsorFlags.value(); }
+    auto getFieldU32(Field<12>) const { return seq; }
+    auto getFieldAmount(Field<14>) const { return fee; }
+    auto const& getFieldObject(Field<8>) const { return sponsorSig.value(); }
+    STTx const& peekAtField(Field<2>) const { return *this; }
+    std::string getFullText() const { return ""; }
+};
+
+@isflag@
+@sttx@
+@reserve@
+@allowlist@
+@amount@
+
+enum Feature { featurePermissionDelegationV1_1, featureSponsor, featureBatchV1_1,
+               fixCleanup3_2_0, fixCleanup3_5_0, typeFeature };
+struct Rules {
+    bool on[6] = {};
+    bool enabled(Feature f) const { return on[f]; }
+};
+struct Permission {
+    bool delegable = false, granular = false, typeGated = false;
+    static Permission& getInstance() { static Permission p; return p; }
+    static auto txToPermissionType(TxType t) { return t; }
+    bool isDelegable(TxType, Rules const&) const { return delegable; }
+    bool hasGranularPermissions(TxType) const { return granular; }
+    std::optional<Feature> getTxFeature(TxType) const {
+        if (!typeGated) return {};
+        return typeFeature;
+    }
+};
+enum class Validity { SigBad, SigGoodOnly, Valid };
+struct Registry {
+    uint32_t network = 0;
+    Validity observed = Validity::SigBad;
+    Registry const& get() const { return *this; }
+    Registry const& getNetworkIDService() const { return *this; }
+    uint32_t getNetworkID() const { return network; }
+    Validity getHashRouter() const { return observed; }
+};
+auto checkValidity(Validity v, STTx const&, Rules const&) { return std::pair(v, ""); }
+bool isArrayElementOkay(STTx const& tx, std::string&) { return tx.arrayOK; }
+
+struct PreflightContext {
+    STTx tx;
+    ApplyFlags flags = TapNone;
+    Rules rules;
+    Registry registry;
+    beast::Journal j;
+    std::optional<uint32_t> parentBatchId;
+    bool extra = true;
+    NotTEC specific = 0, post = 0;
+};
+struct Transactor {
+    static NotTEC preflight1(PreflightContext const&, uint32_t);
+    static NotTEC preflight2(PreflightContext const&);
+    static NotTEC preflightUniversal(PreflightContext const&);
+    static NotTEC preflightSigValidated(PreflightContext const&);
+    static uint32_t getFlagsMask(PreflightContext const&);
+    template<class T> static NotTEC invokePreflight(PreflightContext const&);
+};
+struct Observed : Transactor {
+    static bool checkExtraFeatures(PreflightContext const& c) { return c.extra; }
+    static NotTEC preflight(PreflightContext const& c) { return c.specific; }
+    static NotTEC preflightSigValidated(PreflightContext const& c) {
+        return c.post ? c.post : Transactor::preflightSigValidated(c);
+    }
+};
+namespace detail {
+@keydecl@
+}
+@transactor@
+@defaults@
+@invoke@
+
+// Compact case decoding. The driver is given only inputs, never Lean verdicts.
+Blob octets(unsigned tag, unsigned n) {
+    Blob b(n, 0);
+    b.at(0) = tag;
+    return b;
+}
+std::optional<Blob> shape(unsigned k) {
+    switch (k) {
+        case 0: return std::nullopt;
+        case 1: return Blob{};
+        case 2: return octets(2, 33);
+        case 3: return octets(237, 33);
+        case 4: { auto x = octets(237, 33); x[1] = 1; return x; }
+        case 5: return octets(4, 33);
+        case 6: return octets(3, 32);
+    }
+    throw std::runtime_error("shape");
+}
+std::optional<Blob> sigBytes(unsigned k) {
+    if (!k) return {};
+    if (k == 1) return Blob{};
+    return Blob{1};
+}
+void signing(STObject& x, unsigned k, unsigned t, unsigned s) {
+    x.key = shape(k);
+    x.signature = sigBytes(t);
+    if (s == 0) return;
+    auto& list = x.signers.emplace();
+    if (s == 1) return;
+    STObject first;
+    if (s == 2) {
+        first.key = Blob{};
+        list.push_back(first);
+        return;
+    }
+    first.key = shape(2);
+    first.signature = Blob{};
+    list.push_back(first);
+    STObject last;
+    last.key = shape(2 + (s-3)/3);
+    last.signature = sigBytes((s-3)%3);
+    list.push_back(last);
+}
+std::optional<uint32_t> opt(int64_t n) {
+    if (n == -1) return {};
+    assert(n >= 0 && n <= UINT32_MAX);
+    return uint32_t(n);
+}
+int run(std::istream& in) {
+    char group;
+    in >> group;
+    PreflightContext c;
+    STTx& x = c.tx;
+    auto& rule = c.rules.on;
+    auto& p = Permission::getInstance();
+    p = {};
+    uint32_t i = 0;
+    auto bit = [&](unsigned n) { return bool(i & (1u << n)); };
+    switch (group) {
+        case 'N': case 'T': case 'F': {
+            unsigned kind;
+            int64_t n;
+            bool zero;
+            uint32_t mask;
+            in >> kind >> c.registry.network >> n >> zero >> x.flags >> mask;
+            x.kind = TxType(kind);
+            x.network = opt(n);
+            x.id = zero ? 0 : 1;
+            return preflight0(c, mask);
+        }
+        case 'P': {
+            unsigned tag, n;
+            in >> tag >> n;
+            x.key = octets(tag, n);
+            rule[fixCleanup3_5_0] = true;
+            return detail::preflightCheckSigningKeys(x, c.rules, c.j);
+        }
+        case 'K': case 'S': {
+            unsigned k, t, s;
+            in >> k >> t >> s;
+            signing(x, k, t, s);
+            if (group == 'K') {
+                bool nested;
+                in >> rule[fixCleanup3_5_0] >> nested;
+                return detail::preflightCheckSigningKeys(x, c.rules, c.j, nested);
+            }
+            bool dry;
+            in >> dry;
+            return detail::preflightCheckSimulateKeys(dry ? TapDryRun : TapNone, x, c.j)
+                .value_or(999);
+        }
+        case 'R': case 'H': {
+            unsigned kind, k;
+            bool inner;
+            int64_t a, f;
+            in >> kind >> rule[featureSponsor] >> rule[fixCleanup3_5_0] >> inner >> a >> f >> k;
+            x.kind = TxType(kind);
+            if (inner) x.flags = tfInnerBatchTxn;
+            x.sponsor = opt(a);
+            x.sponsorFlags = opt(f);
+            if (k) signing(x.sponsorSig.emplace(), k-1, 0, 1);
+            return preflight1Sponsor(c);
+        }
+        case 'D': {
+            int64_t delegate;
+            in >> i >> delegate;
+            x.delegate = opt(delegate);
+            rule[featurePermissionDelegationV1_1] = bit(0);
+            p.delegable = bit(1);
+            p.granular = bit(2);
+            break;
+        }
+        case 'E': {
+            int64_t n;
+            in >> x.fee.xrpFlag >> n;
+            x.fee.setXRP(n);
+            break;
+        }
+        case 'Q': {
+            int64_t ticket;
+            in >> x.seq >> ticket >> x.prior;
+            x.ticket = opt(ticket);
+            break;
+        }
+        case 'A': {
+            in >> i;
+            c.registry.network = 1025;
+            rule[featurePermissionDelegationV1_1] = !bit(0);
+            p.delegable = true;
+            rule[fixCleanup3_5_0] = true;
+            rule[featureBatchV1_1] = !bit(6);
+            if (!bit(7)) c.parentBatchId = 1;
+            rule[featureSponsor] = true;
+            x.src = bit(2) ? 0 : 7;
+            x.delegate = 9;
+            x.network = bit(1) ? 1024 : 1025;
+            x.fee.setXRP(bit(3) ? -1 : 1);
+            signing(x, bit(4) ? 4 : 2, 0, 0);
+            if (bit(5)) { x.seq = 0; x.ticket = 1; }
+            x.prior = true;
+            x.flags = tfInnerBatchTxn;
+            x.sponsor = 8;
+            x.sponsorFlags = bit(8) ? 0 : 1;
+            x.arrayOK = !bit(9);
+            break;
+        }
+        case 'B': {
+            in >> i;
+            rule[featureBatchV1_1] = bit(0);
+            if (bit(1)) c.parentBatchId = 1;
+            rule[fixCleanup3_5_0] = bit(2);
+            if (bit(3)) x.flags = tfInnerBatchTxn;
+            x.arrayOK = bit(4);
+            break;
+        }
+        case 'U': {
+            unsigned depth, nest;
+            char asset;
+            in >> rule[fixCleanup3_2_0] >> depth >> nest >> asset;
+            STAmount first, leaf;
+            first.setXRP(1);
+            x.fields.push_back(std::cref(first));
+            std::vector<std::unique_ptr<STBase>> nodes;
+            STObject* current = &x;
+            for (unsigned d = 1; d < depth; ++d) {
+                if (nest == 1 || (nest == 2 && d % 2 == 0)) {
+                    auto next = std::make_unique<STArray>();
+                    current->fields.push_back(std::cref(*next));
+                    current = &next->entries.emplace_back();
+                    nodes.push_back(std::move(next));
+                } else {
+                    auto next = std::make_unique<STObject>();
+                    current->fields.push_back(std::cref(*next));
+                    current = next.get();
+                    nodes.push_back(std::move(next));
+                }
+            }
+            if (asset == 'X') {
+                int64_t n;
+                in >> n;
+                leaf.setXRP(n);
+            } else if (asset == 'M') {
+                leaf.xrpFlag = false;
+                leaf.mpt = true;
+                in >> leaf.neg >> leaf.exp >> leaf.mag;
+            } else if (asset == 'O') {
+                leaf.xrpFlag = false;
+            } else {
+                throw std::runtime_error("asset");
+            }
+            current->fields.push_back(std::cref(leaf));
+            return Transactor::preflightUniversal(c);
+        }
+        case 'V': {
+            unsigned v, k, t, s;
+            in >> i >> v >> k >> t >> s;
+            c.flags = bit(0) ? TapDryRun : TapNone;
+            rule[featureBatchV1_1] = bit(1);
+            if (bit(2)) c.parentBatchId = 1;
+            if (bit(3)) x.flags = tfInnerBatchTxn;
+            c.registry.observed = Validity(v);
+            signing(x, k, t, s);
+            return Transactor::preflight2(c);
+        }
+        case 'I': {
+            unsigned feature;
+            in >> feature >> i;
+            p.typeGated = feature != 0;
+            rule[typeFeature] = feature == 1;
+            c.extra = !bit(0);
+            x.src = bit(1) ? 0 : 7;
+            rule[fixCleanup3_2_0] = true;
+            STAmount amount;
+            amount.setXRP(bit(2) ? kInitialXrp.drops()+1 : 0);
+            x.fields.push_back(std::cref(amount));
+            if (bit(3)) c.specific = temBAD_CURRENCY;
+            c.registry.observed = bit(4) ? Validity::SigBad : Validity::Valid;
+            if (bit(5)) c.post = temBAD_SIGNATURE;
+            return Transactor::invokePreflight<Observed>(c);
+        }
+        default: throw std::runtime_error("group");
+    }
+    return Transactor::preflight1(c, Transactor::getFlagsMask(c));
+}
+} // namespace xrpl
+
+int main() {
+    std::string line;
+    while (std::getline(std::cin, line)) {
+        std::istringstream input(line);
+        input.exceptions(std::ios::badbit | std::ios::failbit);
+        int const result = xrpl::run(input);
+        if (input.rdbuf()->in_avail() != 0) throw std::runtime_error("unconsumed input");
+        std::cout << result << '\n';
+    }
+    return std::cin.eof() ? 0 : 2;
+}

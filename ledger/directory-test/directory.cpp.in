@@ -1,0 +1,163 @@
+// The extracted methods use a single synthetic directory in an in-memory view.
+// A page number directly identifies its SLE. Unset link fields default to zero.
+#include <algorithm>
+#include <cstdint>
+#include <functional>
+#include <iostream>
+#include <limits>
+#include <map>
+#include <memory>
+#include <optional>
+#include <ranges>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <type_traits>
+#include <vector>
+
+namespace xrpl {
+using U64 = std::uint64_t;
+using UInt256 = U64;
+struct STVector256 : std::vector<UInt256> {
+    void pushBack(UInt256 key) { push_back(key); }
+};
+enum Field { sfIndexPrevious, sfIndexNext, sfIndexes, sfRootIndex };
+enum Feature { fixDirectoryLimit };
+struct Rules {
+    bool fixed;
+    bool enabled(Feature) const { return fixed; }
+};
+enum Type { ltDIR_NODE, ltOFFER };
+constexpr UInt256 rootId = 42;
+struct Keylet {
+    Type type = ltDIR_NODE;
+    UInt256 key = rootId;
+    U64 id = 0;
+};
+namespace keylet {
+Keylet page(Keylet const& root, U64 p) { return {root.type,root.key,p}; }
+}
+template<class Error> [[noreturn]] void Throw(char const* msg) { throw Error(msg); }
+void require(bool ok) {
+    if (!ok) throw std::runtime_error("unexpected view operation");
+}
+#define UNREACHABLE(msg) require(false)
+#define XRPL_ASSERT_PARTS(ok,where,msg) require(ok)
+@@limits@@
+
+struct SLE {
+    using pointer = std::shared_ptr<SLE>;
+    using Ref = pointer const&;
+    U64 id;
+    UInt256 root = 0;
+    U64 prev = 0, next = 0;
+    STVector256 indexes;
+    explicit SLE(Keylet const& k): id(k.id) { require(k.type == ltDIR_NODE && k.key == rootId); }
+    U64 getFieldU64(Field f) const {
+        require(f == sfIndexPrevious || f == sfIndexNext);
+        return f == sfIndexPrevious ? prev : next;
+    }
+    void setFieldU64(Field f, U64 v) {
+        require(f == sfIndexPrevious || f == sfIndexNext);
+        (f == sfIndexPrevious ? prev : next) = v;
+    }
+    void setFieldH256(Field f, UInt256 v) {
+        require(f == sfRootIndex && v == rootId);
+        root = v;
+    }
+    UInt256 getFieldH256(Field f) const { require(f == sfRootIndex); return root; }
+    STVector256 const& getFieldV256(Field f) const { require(f == sfIndexes); return indexes; }
+    void setFieldV256(Field f, STVector256 const& v) { require(f == sfIndexes); indexes = v; }
+};
+
+struct ApplyView {
+    std::map<U64,SLE::pointer> rows;
+    bool fixed = false;
+    Rules rules() const { return {fixed}; }
+    SLE::pointer peek(Keylet const& k) const {
+        require(k.type == ltDIR_NODE && k.key == rootId);
+        auto it = rows.find(k.id);
+        return it == rows.end() ? nullptr : it->second;
+    }
+    void insert(SLE::Ref node) {
+        require(node->root == rootId && rows.emplace(node->id,node).second);
+    }
+    void update(SLE::Ref node) { require(rows.at(node->id) == node); }
+    void erase(SLE::Ref node) { update(node); require(rows.erase(node->id) == 1); }
+    std::optional<U64> dirAdd(bool, Keylet const&, UInt256 const&,
+                              std::function<void(SLE::Ref)> const&);
+    bool dirRemove(Keylet const&, U64, UInt256 const&, bool);
+    bool emptyDirDelete(Keylet const&);
+@@wrappers@@
+};
+} // namespace xrpl
+
+@@methods@@
+} // namespace xrpl
+
+namespace xrpl {
+void evaluate(std::string const& line) {
+    std::istringstream input(line);
+    ApplyView view;
+    Keylet const root{};
+    U64 n;
+    require(bool(input >> n));
+    for (U64 k=0; k<n; ++k) {
+        U64 id,len;
+        require(bool(input >> id >> len));
+        auto node = std::make_shared<SLE>(keylet::page(root,id));
+        node->root = rootId;
+        node->indexes.resize(len);
+        for (auto& value : node->indexes) require(bool(input >> value));
+        view.insert(node);
+    }
+    if (!view.rows.empty()) {
+        auto last = view.rows.rbegin()->first;
+        for (auto const& [id,node] : view.rows) {
+            node->prev = last;
+            view.rows.at(last)->next = id;
+            last = id;
+        }
+    }
+    U64 op,flag,p,i;
+    bool first = true;
+    while (input >> op) {
+        require(bool(input >> flag >> p >> i));
+        view.fixed = flag != 0;
+        U64 status = 0, page = 0;
+        if (op < 2) {
+            try {
+                auto describe = [](SLE::Ref) {};
+                auto result = op == 0 ? view.dirInsert(root,i,describe)
+                                      : view.dirAppend(root,{ltOFFER,i,0},describe);
+                status = result.has_value();
+                page = result.value_or(0);
+            } catch (std::logic_error const& e) {
+                if (std::string(e.what()) != "dirInsert: double insertion") throw;
+                status = 2;
+            }
+        } else if (op == 2) {
+            status = view.dirRemove(root,p,i,flag != 0);
+        } else {
+            require(op == 3);
+            status = view.emptyDirDelete(root);
+        }
+        if (!first) std::cout << ' ';
+        first = false;
+        std::cout << status << ' ' << page << ' ' << view.rows.size();
+        for (auto const& [id,node] : view.rows) {
+            require(node->root == rootId);
+            std::cout << ' ' << id << ' ' << node->prev << ' ' << node->next
+                      << ' ' << node->indexes.size();
+            for (auto x : node->indexes) std::cout << ' ' << x;
+        }
+    }
+    require(input.eof() && !first);
+    std::cout << '\n';
+}
+}
+int main() {
+    std::string line;
+    while (std::getline(std::cin,line)) xrpl::evaluate(line);
+}

@@ -1,0 +1,63 @@
+{
+  "cases": 42496,
+  "cases_sha256": "2a70edde14ba3899b8ddfb74a9c89334a8059b4cb71c5769e29cd8e8a3c138be",
+  "check": {
+    "-290": 3680,
+    "-291": 7800,
+    "-84": 304,
+    "-96": 512,
+    "0": 2336,
+    "128": 264,
+    "134": 384,
+    "135": 576,
+    "145": 48,
+    "146": 192,
+    "192": 96
+  },
+  "control_disagreements": {
+    "book": 480,
+    "cached": 1488,
+    "create": 1152,
+    "debt": 1344,
+    "dry": 132,
+    "forward": 772,
+    "line": 1182,
+    "lock": 112,
+    "maximum": 1560,
+    "policy": 1468,
+    "rate": 3588,
+    "reverse": 785,
+    "seen": 3512,
+    "source": 512,
+    "sourceAuth": 384,
+    "trade": 192,
+    "transfer": 48,
+    "unit": 422,
+    "valid": 482,
+    "vault": 80
+  },
+  "events": {
+    "cache_expanded": 288,
+    "charged": 910,
+    "create": 1152,
+    "create_failure": 576,
+    "crossing_step": 1468,
+    "forward": 6336,
+    "forward_debt_change": 1344,
+    "reverse": 7680,
+    "send": 11872,
+    "send_failure": 1152,
+    "valid": 1105,
+    "validate": 7680
+  },
+  "groups": {
+    "adjust": 1248,
+    "failure": 2880,
+    "lock": 1024,
+    "movement": 18816,
+    "policy": 2880,
+    "quality": 3360,
+    "shape": 12288
+  },
+  "results_sha256": "c5882d04e9538866bd39f2619f46b8b72eadde13a4073e87215c98f8c842eba4"
+}

@@ -1,0 +1,17 @@
+{
+  "accepted": 5524,
+  "binary64_triples": 10859,
+  "cases": 11313,
+  "cases_sha256": "8c0be2e586195a61974576dfff56e11d90790361ec1d8d6c158a4c4a9b8ba7ff",
+  "control_disagreements": {
+    "alignment": 35,
+    "early_tiny": 106,
+    "exact_decimal": 11,
+    "gap": 162,
+    "strict_ratio": 29,
+    "tiny_direction": 35,
+    "tiny_strictness": 50,
+    "tolerance": 5244
+  },
+  "results_sha256": "f34b1065822027b0c8d18aad1bfeada1e7fa643b706a8d529a5aa1e8d497dc74"
+}

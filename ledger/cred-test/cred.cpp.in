@@ -1,0 +1,527 @@
+// Offline synthetic fixture for the five transactor-specific methods.
+#include <algorithm>
+#include <chrono>
+#include <compare>
+#include <cstdint>
+#include <cstring>
+#include <expected>
+#include <iostream>
+#include <limits>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+namespace xrpl {
+using TER = int;
+using NotTEC = int;
+using U32 = std::uint32_t;
+using U64 = std::uint64_t;
+using UInt256 = U64; // opaque identifiers and synthetic duplicate markers
+using Blob = std::vector<std::uint8_t>;
+using Opt = std::optional<U32>;
+using Page = std::optional<U64>;
+@@ter@@
+@@success@@
+@@flags@@
+@@accepted@@
+@@limits@@
+[[noreturn]] void invalid() { throw std::logic_error("unexpected fixture operation"); }
+template<class T> [[noreturn]] void Throw(char const* message) { throw T(message); }
+#define XRPL_ASSERT(x,msg) do { if (!(x)) invalid(); } while (0)
+#define JLOG(x) (x)
+struct Sink { template<class T> Sink& operator<<(T const&) { return *this; } };
+namespace beast {
+constexpr UInt256 kZero = 0;
+struct Journal {
+    Sink trace() const { return {}; }
+    Sink warn() const { return {}; }
+    Sink fatal() const { return {}; }
+};
+}
+@@slice@@
+Slice slice(Blob const& b) { return {b.data(),b.size()}; }
+Blob copyBytes(Slice v) { return v.empty() ? Blob{} : Blob(v.begin(),v.end()); }
+
+struct AccountID {
+    U32 n = 0;
+    bool isZero() const { return n == 0; }
+    explicit operator bool() const { return !isZero(); }
+    auto operator<=>(AccountID const&) const = default;
+};
+using Account = std::optional<AccountID>;
+std::string to_string(AccountID a) { return std::to_string(a.n); }
+using std::to_string;
+
+struct SeqProxy {
+    bool ticket;
+    U32 seq;
+    static SeqProxy rawTicket(U32 n) { return {true,n}; }
+    static SeqProxy rawSequence(U32 n) { return {false,n}; }
+    U32 value() const { return seq; }
+};
+struct Keylet {
+    enum Kind { Account, Directory, Cred, Domain } kind;
+    U64 key;
+    Blob token{};
+    bool operator==(Keylet const&) const = default;
+};
+namespace keylet {
+Keylet account(AccountID a) { return {Keylet::Account,a.n}; }
+Keylet ownerDir(AccountID a) { return {Keylet::Directory,a.n}; }
+Keylet credential(AccountID s, AccountID i, Slice v) {
+    return {Keylet::Cred,(U64{s.n}<<32)|i.n,copyBytes(v)};
+}
+Keylet permissionedDomain(UInt256 k) { return {Keylet::Domain,k}; }
+Keylet permissionedDomain(AccountID a, SeqProxy s) {
+    return permissionedDomain((U64{a.n}<<32)|s.value());
+}
+}
+AccountID describeOwnerDir(AccountID a) { return a; }
+
+// Equality-only digest adapter. Mode 1 deliberately coalesces unequal inputs.
+bool constantDigest;
+std::map<std::pair<AccountID,Blob>,UInt256> digests;
+UInt256 sha512Half(AccountID a, Slice s) {
+    if (constantDigest) return 1;
+    return digests.emplace(std::make_pair(a,copyBytes(s)),digests.size()+1).first->second;
+}
+
+enum Acct { sfAccount,sfSubject,sfIssuer,sfOwner };
+enum SField { sfSubjectNode,sfIssuerNode,sfOwnerNode };
+enum Number { sfSequence,sfFlags,sfOwnerCount };
+struct Kind {} constexpr sfCredentialType{};
+struct URI {} constexpr sfURI{};
+struct Exp {} constexpr sfExpiration{};
+struct Domain {} constexpr sfDomainID{};
+struct Accepted {} constexpr sfAcceptedCredentials{};
+struct Credential {} constexpr sfCredential{};
+struct Balance {} constexpr sfBalance{};
+struct Ticket {} constexpr sfTicketSequence{};
+template<class T> struct Maybe { T key; };
+template<class T> Maybe<T> operator~(T t) { return {t}; }
+
+struct STObject {
+    Account subject,issuer,owner,account;
+    Opt expiration;
+    U32 sequence = 0;
+    Blob type;
+    std::optional<Blob> uri;
+    static STObject makeInnerObject(Credential) { return {}; }
+    Account operator[](Maybe<Acct> f) const {
+        switch (f.key) {
+            case sfAccount: return account;
+            case sfSubject: return subject;
+            case sfIssuer: return issuer;
+            case sfOwner: return owner;
+        }
+        invalid();
+    }
+    AccountID operator[](Acct f) const { return (*this)[~f].value(); }
+    AccountID getAccountID(Acct f) const { return (*this)[f]; }
+    Slice operator[](Kind) const { return slice(type); }
+    std::optional<Slice> operator[](Maybe<URI>) const {
+        if (!uri) return std::nullopt;
+        return slice(*uri);
+    }
+    Opt operator[](Maybe<Exp>) const { return expiration; }
+    Slice getFieldVL(URI) const { return slice(uri.value()); }
+    void setAccountID(Acct f, AccountID a) {
+        if (f == sfSubject) subject = a;
+        else if (f == sfIssuer) issuer = a;
+        else if (f == sfOwner) owner = a;
+        else invalid();
+    }
+    void setFieldVL(Kind, Slice v) { type = copyBytes(v); }
+    void setFieldVL(URI, Slice v) { uri = copyBytes(v); }
+    bool isFieldPresent(URI) const { return uri.has_value(); }
+    bool isFieldPresent(Acct f) const { return (*this)[~f].has_value(); }
+};
+struct STArray : std::vector<STObject> {
+    STArray() = default;
+    STArray(Accepted, std::size_t n) { reserve(n); }
+    void pushBack(STObject obj) { push_back(std::move(obj)); }
+};
+struct STTx : STObject {
+    std::optional<UInt256> domain;
+    STArray accepted;
+    Opt ticket;
+    SeqProxy getSeqProxy() const;
+    U32 getFieldU32(Number f) const { if (f != sfSequence) invalid(); return sequence; }
+    Opt at(Maybe<Ticket>) const { return ticket; }
+    UInt256 at(Domain) const { return domain.value(); }
+    std::optional<UInt256> at(Maybe<Domain>) const { return domain; }
+    UInt256 getFieldH256(Domain) const { return domain.value(); }
+    STArray const& getFieldArray(Accepted) const { return accepted; }
+    using STObject::isFieldPresent;
+    bool isFieldPresent(Domain) const { return domain.has_value(); }
+};
+@@seq@@
+
+struct STAmount {
+    int value;
+    explicit STAmount(int n) : value(n) {}
+    int xrp() const { return value; }
+};
+struct SLE : STObject {
+    using Ref = std::shared_ptr<SLE>;
+    Keylet id;
+    Page issuerPage,subjectPage,ownerPage;
+    AccountID sponsor;
+    bool pseudo = false;
+    int balance = 0;
+    U32 flags = 0;
+    STArray accepted;
+    explicit SLE(Keylet k) : id(k) {}
+    U64 key() const { return id.key; }
+    bool isFlag(U32 f) const { return flags & f; }
+    void setFieldU32(Exp,U32 n) { expiration = n; }
+    void setFieldU32(Number f,U32 n) {
+        if (f == sfSequence) sequence = n;
+        else if (f == sfFlags) flags = n;
+        else invalid();
+    }
+    U32 getFieldU32(Number f) const { if (f != sfOwnerCount) invalid(); return 4; }
+    void setFieldU64(SField f,U64 n) {
+        if (f == sfSubjectNode) subjectPage = n;
+        else if (f == sfIssuerNode) issuerPage = n;
+        else if (f == sfOwnerNode) ownerPage = n;
+        else invalid();
+    }
+    U64 getFieldU64(SField f) const {
+        if (f == sfSubjectNode) return subjectPage.value();
+        if (f == sfIssuerNode) return issuerPage.value();
+        if (f == sfOwnerNode) return ownerPage.value();
+        invalid();
+    }
+    using STObject::operator[];
+    int operator[](Balance) const { return balance; }
+    U64 operator[](SField f) const { return getFieldU64(f); }
+    STArray& peekFieldArray(Accepted) { return accepted; }
+    std::string getText() const { return "synthetic"; }
+};
+using Row = SLE::Ref;
+bool isPseudoAccount(Row r) { return r->pseudo; }
+
+struct NetClock {
+    using duration = std::chrono::duration<U32>;
+    using time_point = std::chrono::time_point<NetClock>;
+};
+enum Feature { fixInvalidTxFlags, fixCleanup3_3_0, fixCleanup3_1_3, featureCredentials };
+struct Rules {
+    bool mask = false, pseudo = false, seq = false, creds = false;
+    bool enabled(Feature f) const {
+        switch (f) {
+            case fixInvalidTxFlags: return mask;
+            case fixCleanup3_3_0: return pseudo;
+            case fixCleanup3_1_3: return seq;
+            case featureCredentials: return creds;
+        }
+        invalid();
+    }
+};
+struct Unit {
+    AccountID owner,sponsor;
+};
+struct ApplyView {
+    Rules settings;
+    U32 close = 100;
+    Row row;
+    std::map<U32,Row> accounts;
+    bool removeIssuer = false, removeSubject = false;
+    Page firstPage, secondPage;
+    int insertions = 0;
+    AccountID txSponsor;
+    int sponsorCode = 0, reserveCode = 0;
+    Unit released{}, charged{};
+    struct Header { NetClock::time_point parentCloseTime; };
+    Header header() const { return {NetClock::time_point{NetClock::duration{close}}}; }
+    Rules rules() const { return settings; }
+    Row add(AccountID a) {
+        auto& r = accounts[a.n];
+        if (!r) r = std::make_shared<SLE>(keylet::account(a));
+        return r;
+    }
+    Row peek(Keylet const& k) const {
+        if (k.kind == Keylet::Account) {
+            auto it = accounts.find(U32(k.key));
+            return it == accounts.end() ? nullptr : it->second;
+        }
+        return row && row->id == k ? row : nullptr;
+    }
+    Row read(Keylet const& k) const { return peek(k); }
+    bool exists(Keylet const& k) const { return read(k) != nullptr; }
+    Page dirInsert(Keylet dir, Keylet const& k, AccountID who) {
+        if (dir != keylet::ownerDir(who)) invalid();
+        if (k.kind == Keylet::Cred) {
+            if ((insertions == 0 ? U32(k.key) : U32(k.key >> 32)) != who.n) invalid();
+        } else if (k.kind != Keylet::Domain || U32(k.key >> 32) != who.n) invalid();
+        return insertions++ == 0 ? firstPage : secondPage;
+    }
+    bool dirRemove(Keylet dir, U64 p, U64 k, bool keep) {
+        if (!row || row->key() != k) invalid();
+        if (row->id.kind == Keylet::Domain) {
+            if (!keep || dir != keylet::ownerDir(row->owner.value()) || p != row->ownerPage) invalid();
+            return removeIssuer;
+        }
+        if (keep) invalid();
+        if (dir == keylet::ownerDir(row->issuer.value()) && p == row->issuerPage)
+            return removeIssuer;
+        if (dir == keylet::ownerDir(row->subject.value()) && p == row->subjectPage)
+            return removeSubject;
+        invalid();
+    }
+    void insert(Row r) { if (row) invalid(); row = r; }
+    void update(Row r) { if (row != r) invalid(); }
+    void erase(Row r) { update(r); row.reset(); }
+};
+struct Delta { int ownerCountDelta; };
+int accountReserve(ApplyView const&, Row, beast::Journal, Delta d) {
+    if (d.ownerCountDelta != 1) invalid();
+    return 150;
+}
+std::expected<Row,TER> getTxReserveSponsor(ApplyView& v) {
+    if (v.sponsorCode) return std::unexpected(v.sponsorCode);
+    if (!v.txSponsor) return nullptr;
+    return std::make_shared<SLE>(keylet::account(v.txSponsor));
+}
+TER checkReserve(ApplyView& v, Row, int pre, Delta d, beast::Journal) {
+    if (pre != 500 || d.ownerCountDelta != 1) invalid();
+    return v.sponsorCode ? v.sponsorCode : v.reserveCode;
+}
+TER checkReserve(ApplyView& v, Row r, int pre, Row s, Delta d, beast::Journal j) {
+    if (bool(s) != bool(v.txSponsor) || (s && s->id != keylet::account(v.txSponsor))) invalid();
+    return checkReserve(v,r,pre,d,j);
+}
+void increaseOwnerCount(ApplyView& v, Row a, int n, beast::Journal) {
+    if (v.charged.owner || n != 1) invalid();
+    v.charged = {AccountID{U32(a->key())},v.txSponsor};
+}
+void increaseOwnerCount(ApplyView& v, Row a, Row s, int n, beast::Journal j) {
+    if (s || v.txSponsor) invalid();
+    increaseOwnerCount(v,a,n,j);
+}
+void decreaseOwnerCountForObject(ApplyView& v, Row a, Row r, int n, beast::Journal) {
+    if (v.released.owner || r != v.row || n != 1) invalid();
+    v.released = {AccountID{U32(a->key())},r->sponsor};
+}
+void removeSponsorFromLedgerEntry(Row r) { r->sponsor = {}; }
+void addSponsorToLedgerEntry(ApplyView& v, Row r) {
+    if (v.txSponsor) r->sponsor = v.txSponsor;
+}
+
+struct PreflightContext { STTx const& tx; Rules rules; beast::Journal j{}; };
+struct PreclaimContext { STTx const& tx; ApplyView const& view; beast::Journal j{}; };
+struct ApplyContext {
+    STTx const& tx;
+    ApplyView& v;
+    beast::Journal journal{};
+    ApplyView& view() { return v; }
+    ApplyView& getApplyViewContext() { return v; }
+};
+struct Base {
+    ApplyContext& ctx_;
+    AccountID accountID_;
+    beast::Journal j_{};
+    int preFeeBalance_ = 500;
+    explicit Base(ApplyContext& c) : ctx_(c), accountID_(c.tx[sfAccount]) {}
+    ApplyView& view() { return ctx_.v; }
+};
+#define PHASES using Base::Base; static NotTEC preflight(PreflightContext const&); \
+    static TER preclaim(PreclaimContext const&); TER doApply()
+#define CREDENTIAL_PHASES PHASES; static U32 getFlagsMask(PreflightContext const&)
+struct CredentialCreate : Base { CREDENTIAL_PHASES; };
+struct CredentialAccept : Base { CREDENTIAL_PHASES; };
+struct CredentialDelete : Base { CREDENTIAL_PHASES; };
+struct PermissionedDomainSet : Base {
+    PHASES;
+    static bool checkExtraFeatures(PreflightContext const&);
+};
+struct PermissionedDomainDelete : Base { PHASES; };
+namespace credentials {
+@@expiry@@
+@@remove@@
+@@arrays@@
+}
+@@create@@
+@@accept@@
+@@delete@@
+@@set@@
+@@erase@@
+
+struct Status { TER f = 999, c = 999, a = 999; };
+template<class T> Status phases(STTx const& tx, ApplyView& view) {
+    Status r;
+    r.f = T::preflight({tx,view.settings});
+    if (r.f == 0) {
+        r.c = T::preclaim({tx,view});
+        if (r.c == 0) {
+            ApplyContext ctx{tx,view};
+            r.a = T{ctx}.doApply();
+        }
+    }
+    return r;
+}
+template<class T> U64 code(std::optional<T> value) {
+    return value ? U64(*value) + 1 : 0;
+}
+Page page(U64 token) { return token ? Page(token-1) : std::nullopt; }
+Account optAccount(U64 token) {
+    return token ? Account(AccountID{U32(token-1)}) : std::nullopt;
+}
+void printBytes(Blob const& bytes) {
+    std::cout << ' ' << bytes.size();
+    for (auto b : bytes) std::cout << ' ' << unsigned(b);
+}
+void printCred(Row r) {
+    if (!r) { std::cout << " 0\n"; return; }
+    std::cout << " 1 " << r->subject.value().n << ' ' << r->issuer.value().n << ' '
+              << code(r->expiration) << ' ' << r->isFlag(lsfAccepted) << ' '
+              << r->issuerPage.value() << ' ' << code(r->subjectPage) << ' ' << r->sponsor.n;
+    printBytes(r->type);
+    std::cout << ' ' << r->uri.has_value();
+    if (r->uri) printBytes(*r->uri);
+    std::cout << '\n';
+}
+void credential(char mode) {
+    STTx tx;
+    ApplyView v;
+    AccountID a,oldSponsor;
+    U64 subjectToken, issuerToken, uriToken, expiryToken, pageI, pageS;
+    unsigned kindLength,state;
+    bool sFound,iFound,pseudo;
+    if (!(std::cin >> a.n >> subjectToken >> issuerToken >> kindLength >> uriToken
+                   >> expiryToken >> state >> oldSponsor.n >> v.settings.mask >> v.settings.pseudo
+                   >> sFound >> iFound >> pseudo >> v.sponsorCode >> v.reserveCode
+                   >> v.txSponsor.n >> pageI >> pageS >> v.removeIssuer >> v.removeSubject))
+        invalid();
+    v.firstPage = page(pageI);
+    v.secondPage = page(pageS);
+    tx.account = a;
+    tx.subject = optAccount(subjectToken);
+    tx.issuer = optAccount(issuerToken);
+    tx.type = Blob(kindLength,129);
+    auto s = tx.subject.value_or(a);
+    auto i = tx.issuer.value_or(a);
+    if (sFound) v.add(s)->pseudo = pseudo;
+    if (iFound) v.add(i);
+    Opt expiry = expiryToken ? Opt(U32(expiryToken-1)) : std::nullopt;
+    if (mode == 'C') {
+        tx.expiration = expiry;
+        if (uriToken) tx.uri = Blob(uriToken-1,231);
+    }
+    if (state) {
+        v.row = std::make_shared<SLE>(keylet::credential(s,i,slice(tx.type)));
+        auto& r = *v.row;
+        r.subject = s;
+        r.issuer = i;
+        r.type = tx.type;
+        r.expiration = expiry;
+        r.uri = Blob{11,22};
+        r.issuerPage = 7;
+        if (s != i) r.subjectPage = 9;
+        if (state == 2) r.flags = lsfAccepted;
+        r.sponsor = oldSponsor;
+    }
+    auto before = v.row ? std::make_shared<SLE>(*v.row) : nullptr;
+    PreflightContext p{tx,v.settings};
+    U32 mask;
+    Status r;
+    if (mode == 'C') {
+        mask = CredentialCreate::getFlagsMask(p);
+        r = phases<CredentialCreate>(tx,v);
+    } else if (mode == 'A') {
+        mask = CredentialAccept::getFlagsMask(p);
+        r = phases<CredentialAccept>(tx,v);
+    } else {
+        mask = CredentialDelete::getFlagsMask(p);
+        r = phases<CredentialDelete>(tx,v);
+    }
+    // The retained projection keeps an expired acceptance's successful removal.
+    bool retain = r.a == 0 || (mode == 'A' && r.a == tecEXPIRED && before && !v.row);
+    if (!retain) { v.released = {}; v.charged = {}; }
+    std::cout << mask << ' ' << r.f << ' ' << r.c << ' ' << r.a << ' '
+              << v.released.owner.n << ' ' << v.released.sponsor.n << ' '
+              << v.charged.owner.n << ' ' << v.charged.sponsor.n;
+    auto after = retain ? v.row : before;
+    if (after && after->id != keylet::credential(s,i,slice(tx.type))) invalid();
+    printCred(after);
+}
+
+void printDomain(Row r) {
+    if (!r) { std::cout << " 0\n"; return; }
+    std::cout << " 1 " << r->owner.value().n << ' ' << r->sequence << ' '
+              << r->ownerPage.value() << ' ' << r->sponsor.n << ' ' << r->accepted.size();
+    for (auto const& entry : r->accepted) {
+        std::cout << ' ' << entry.issuer.value().n;
+        printBytes(entry.type);
+    }
+    std::cout << '\n';
+}
+void domain(bool erase) {
+    STTx tx;
+    ApplyView v;
+    U64 ticket,domain,first;
+    AccountID oldOwner,missing,sponsor;
+    bool exists;
+    int balance;
+    unsigned count;
+    digests.clear();
+    if (!(std::cin >> tx.sequence >> ticket >> domain >> oldOwner.n >> v.settings.seq
+                   >> v.settings.creds >> exists >> missing.n >> balance >> first
+                   >> v.removeIssuer >> constantDigest >> sponsor.n >> count)) invalid();
+    v.firstPage = page(first);
+    tx.account = AccountID{7};
+    if (ticket) tx.ticket = U32(ticket-1);
+    if (domain) tx.domain = domain-1;
+    if (exists) v.add(*tx.account)->balance = balance;
+    for (unsigned i=0; i<count; ++i) {
+        STObject t;
+        AccountID issuer;
+        unsigned len;
+        if (!(std::cin >> issuer.n >> len)) invalid();
+        t.issuer = issuer;
+        for (unsigned j=0; j<len; ++j) {
+            unsigned byte;
+            if (!(std::cin >> byte) || byte > 255) invalid();
+            t.type.push_back(std::uint8_t(byte));
+        }
+        if (issuer && issuer != missing && issuer != *tx.account) v.add(issuer);
+        tx.accepted.pushBack(std::move(t));
+    }
+    if (oldOwner) {
+        v.row = std::make_shared<SLE>(keylet::permissionedDomain(tx.domain.value()));
+        v.row->owner = oldOwner;
+        v.row->sequence = 17;
+        v.row->ownerPage = 33;
+        v.row->sponsor = sponsor;
+        STObject t;
+        t.issuer = AccountID{2};
+        t.type = Blob{11,22};
+        v.row->accepted.pushBack(std::move(t));
+    }
+    auto before = v.row ? std::make_shared<SLE>(*v.row) : nullptr;
+    int extra = erase ? 999 : int(PermissionedDomainSet::checkExtraFeatures({tx,v.settings}));
+    auto r = erase ? phases<PermissionedDomainDelete>(tx,v) : phases<PermissionedDomainSet>(tx,v);
+    int delta = r.a == 0 ? int(bool(v.charged.owner)) - int(bool(v.released.owner)) : 0;
+    auto after = r.a == 0 ? v.row : before;
+    if (after && !before && after->id != keylet::permissionedDomain(
+            *tx.account,SeqProxy::rawSequence(after->sequence))) invalid();
+    std::cout << extra << ' ' << r.f << ' ' << r.c << ' ' << r.a << ' ' << delta;
+    printDomain(after);
+}
+} // namespace xrpl
+
+int main() {
+    char mode;
+    while (std::cin >> mode) {
+        if (mode == 'C' || mode == 'A' || mode == 'D') xrpl::credential(mode);
+        else if (mode == 'S' || mode == 'X') xrpl::domain(mode == 'X');
+        else xrpl::invalid();
+    }
+}

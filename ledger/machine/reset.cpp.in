@@ -1,0 +1,186 @@
+// Post-discard observations for the unmodified reset and fee-claim bodies.
+#include <xrpl/protocol/TER.h>
+#include <xrpl/protocol/SeqProxy.h>
+#include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <utility>
+using namespace xrpl;
+namespace adapter {
+using U=std::uint64_t;
+using I=std::int64_t;
+using W=std::uint32_t;
+using AccountID=W;
+using UInt256=W;
+using XRPAmount=I;
+using FlagValue=W;
+namespace beast {using Journal=int; constexpr I kZero=0;}
+struct Sink {template<class T> Sink& operator<<(T const&) {return *this;}};
+#define JLOG(...) Sink{}
+#undef XRPL_ASSERT
+#define XRPL_ASSERT(...)
+constexpr bool bit(U w,unsigned i){return (w>>i)&1;}
+enum Field {sfAccount,sfTicketSequence,sfSequence,sfOwnerNode,sfTicketCount,
+    sfProposedTransaction,kBalance,kFeeAmount,sfSponsor,sfSponsorFlags,
+    sfSponsorSignature,sfDelegate};
+struct OptionalField {Field f;};
+OptionalField operator~(Field f){return {f};}
+using SF_AMOUNT=Field;
+inline constexpr Field sfBalance=kBalance, sfFeeAmount=kFeeAmount;
+struct MaxFee {};
+inline constexpr MaxFee sfMaxFee{};
+struct Amount {I n; I xrp()const{return n;}};
+struct Keylet {W key; unsigned availability;};
+namespace keylet {
+Keylet account(AccountID a){return {a,a==1?0u:15u};}
+Keylet ticket(AccountID,SeqProxy t){return {t.value(),2};}
+Keylet ticket(UInt256 id){return {id,2};}
+Keylet txProposal(AccountID,W n){return {n,4};}
+Keylet sponsorship(AccountID,AccountID initiator){return {initiator+3,15};}
+int ownerDir(AccountID){return 0;}
+}
+/*@flags*/
+/*@definitions*/
+struct STTx {
+    U w; W seq,ticket;
+    SeqProxy getSeqProxy()const;
+    AccountID getInitiator()const;
+    AccountID getAccountID(Field f)const{return f==sfAccount?1:f==sfDelegate?2:3;}
+    W getFieldU32(Field f)const{return f==sfSequence?seq:bit(w,20);}
+    bool isFieldPresent(Field f)const{return bit(w,f==sfSponsor?12:f==sfDelegate?13:19);}
+    std::optional<W> at(OptionalField)const{
+        if(bit(w,1))return ticket;
+        return std::nullopt;
+    }
+};
+struct Count {
+    W* n;bool present;
+    explicit operator bool()const{return present;}
+    W operator*()const{return *n;}
+    void operator=(W x){*n=x;}
+};
+// Each slot denotes a specific field of a specific role. The account owns
+// seq and count. The selected payer owns balance, regardless of payer type.
+struct Slots {
+    U w; W seq,count,ticket; bool hasCount,hasBalance; I balance,cap;
+    W operator[](Field f)const{return f==sfTicketSequence?ticket:0;}
+    Count operator[](OptionalField){return {&count,hasCount};}
+    void setFieldU32(Field,W n){seq=n;}
+    void makeFieldAbsent(Field f){
+        if(f==sfTicketCount){hasCount=false;count=0;}
+        else {hasBalance=false;balance=0;}
+    }
+    bool isFieldPresent(Field)const{return hasBalance;}
+    bool isFieldPresent(MaxFee)const{return bit(w,17);}
+    Amount getFieldAmount(Field)const{return {balance};}
+    Amount getFieldAmount(MaxFee)const{return {cap};}
+    void setFieldAmount(Field,I n){hasBalance=true;balance=n;}
+};
+struct SLE {
+    using pointer=SLE;
+    Slots* data;
+    Keylet k;
+    bool available;
+    explicit operator bool()const{return available;}
+    bool operator!=(SLE other)const{return k.key!=other.k.key;}
+    Slots* operator->()const{return data;}
+    Slots& operator*()const{return *data;}
+};
+constexpr int featureCosign=1;
+struct Rules {U w; bool enabled(int)const{return bit(w,3);}};
+struct ReadView {
+    Slots cells; I reserve;
+    bool erased=false,cleanup=false;
+    unsigned updates=0;
+    bool exists(Keylet)const{return bit(cells.w,14);}
+    Rules rules()const{return {cells.w};}
+    SLE peek(Keylet k){
+        return {&cells,k,bit(cells.w,k.availability)};
+    }
+    bool dirRemove(int,U,W,bool){return bit(cells.w,10);}
+    void erase(SLE){erased=true;}
+    void update(SLE row){updates=updates*8+row.k.key;}
+};
+using ApplyView=ReadView;
+void decreaseOwnerCountForObject(ApplyView&,SLE,SLE,int,int){}
+I accountReserve(ApplyView& v,SLE,int){return v.reserve;}
+struct Context {
+    STTx tx;
+    ReadView base,active{};
+    unsigned discards=0;
+    void discard(){active=base;++discards;}
+};
+enum class InvariantScope {Full=1,ProtocolOnly=2};
+struct Transactor {
+    Context ctx_; int invariantResult;
+    AccountID accountID_=1; int j_=0;
+    int scope=0,checkedCode=0;
+    I checkedFee=0;
+    ApplyView& view(){return ctx_.active;}
+    static FeePayer getFeePayer(ReadView const&,STTx const&);
+    static TER ticketDelete(ApplyView&,AccountID const&,UInt256 const&,int);
+    TER consumeSeqProxy(SLE::pointer const&);
+    std::pair<TER,XRPAmount> reset(XRPAmount);
+    std::pair<TER,XRPAmount> resetToFeeClaim(TER,XRPAmount);
+    TER checkInvariants(TER code,I fee,InvariantScope requested){
+        scope=static_cast<int>(requested);
+        checkedFee=fee;
+        checkedCode=TERtoInt(code);
+        return TER::fromInt(invariantResult);
+    }
+};
+#pragma clang attribute push (__attribute__((always_inline)), apply_to = function)
+/*@proxy*/
+/*@initiator*/
+/*@fee_sponsor*/
+namespace proposal {
+TER deleteProposal(ApplyView& v,SLE,int){
+    v.cleanup=true;
+    return TER::fromInt(static_cast<int>(v.cells.w>>32));
+}
+}
+/*@consume*/
+/*@reset*/
+#pragma clang attribute pop
+template<unsigned n> inline __attribute__((always_inline)) I project(
+    U w,I balance,I fee,I reserve,I cap,U transaction,U account,U status){
+    STTx tx{w,W(transaction),W(transaction>>32)};
+    Slots cells{w,W(account),W(account>>32),tx.ticket,bit(w,11),bit(w,16),balance,cap};
+    Transactor actor{{tx,{cells,reserve}},static_cast<int>(status>>32)};
+    auto result = n<11 ? actor.reset(fee)
+        : actor.resetToFeeClaim(TER::fromInt(static_cast<int>(status)),fee);
+    auto const& v=actor.view();
+    if constexpr(n==0||n==11)return TERtoInt(result.first);
+    if constexpr(n==1||n==12)return result.second;
+    if constexpr(n==2)return v.cells.balance;
+    if constexpr(n==3)return v.cells.hasBalance;
+    if constexpr(n==4)return static_cast<int>(v.cells.seq);
+    if constexpr(n==5)return static_cast<int>(v.cells.count);
+    if constexpr(n==6)return v.cells.hasCount;
+    if constexpr(n==7)return v.erased;
+    if constexpr(n==8)return v.cleanup;
+    if constexpr(n==9)return v.updates;
+    if constexpr(n==10)return actor.ctx_.discards;
+    if constexpr(n==13)return actor.scope;
+    if constexpr(n==14)return actor.checkedFee;
+    if constexpr(n==15)return actor.checkedCode;
+}
+#define RESET(name,n) extern "C" I name(U w,I balance,I fee,I reserve,I cap,U tx,U acct,U code){ \
+    return project<n>(w,balance,fee,reserve,cap,tx,acct,code);}
+RESET(reset_code,0)
+RESET(reset_fee,1)
+RESET(reset_balance,2)
+RESET(reset_present,3)
+RESET(reset_sequence,4)
+RESET(reset_count,5)
+RESET(reset_count_present,6)
+RESET(reset_ticket,7)
+RESET(reset_proposal,8)
+RESET(reset_updates,9)
+RESET(reset_discard,10)
+RESET(claim_code,11)
+RESET(claim_fee,12)
+RESET(claim_scope,13)
+RESET(claim_checked_fee,14)
+RESET(claim_checked_code,15)
+}

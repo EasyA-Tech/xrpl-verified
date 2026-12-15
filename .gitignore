@@ -1,0 +1,13 @@
+.DS_Store
+__pycache__/
+*.pyc
+*.olean
+*.ilean
+.lake/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+node_modules/

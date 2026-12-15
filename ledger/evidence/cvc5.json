@@ -1,0 +1,817 @@
+{
+  "cvc5": "1.3.1",
+  "checked": 135,
+  "agreements": 135,
+  "records": {
+    "evidence/channel/channel_add.smt2": {
+      "sha256": "2bb354cea947c5654aca300ba4b87154abff289606c5145fd01cb2c4262e3a38",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/channel/channel_after.smt2": {
+      "sha256": "e55dfaca8e3225ef8c074db8c1491aee2fcf2f9fd69316eed4b0b9970fc05e7e",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/channel/channel_end.smt2": {
+      "sha256": "87201b23b3f4a7a4e54f67daf8fc7b55a27809eceb4d1f1ddbf9dc2ce92cabf4",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/channel/channel_expired.smt2": {
+      "sha256": "6016bad491005be98c97912b07d205afcd64183c84d7b55e0546eb7c702ec09e",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/channel/channel_fund.smt2": {
+      "sha256": "84b056005fa4fa844a9e416ac4f536779ba0c063ef402e9980153d094b5bdbb9",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/channel/channel_schedule.smt2": {
+      "sha256": "527fa966e410aca4f2aed71b7731352aaaab830ec07848ba29a676f980ab3720",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/commit/charge_only.smt2": {
+      "sha256": "2e558c56507fb589e951ff563b83a8f2a59ec37b31d0332d01b79f5931cec923",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/commit/decision.smt2": {
+      "sha256": "a85e50e17b8479157a2cabe7db99653e9ea5f8e51ba9c1455f5ff1a083c14222",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/commit/denied_claim.smt2": {
+      "sha256": "e2f30f8e300529bef7ac800bf5b510cc603a101c557f6f9969b50fc9ad207007",
+      "cvc5": "sat",
+      "z3": "sat",
+      "mode": "default"
+    },
+    "evidence/commit/double_oversize.smt2": {
+      "sha256": "9d3033d832ed5e2c0c7319c4ce4767b4a6369d73d32e7feb57e9ef9b5e0873aa",
+      "cvc5": "sat",
+      "z3": "sat",
+      "mode": "default"
+    },
+    "evidence/commit/excluded.smt2": {
+      "sha256": "9276412d7c59b254ba33a88f3b82c84ec4f0087b8d9ad35e57c1c3a8e901866e",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/commit/fee_burn.smt2": {
+      "sha256": "e9f9980a2896c3c0c8e8960f34befec4d929f5ce35de6dbae09d3e950bd9d0d9",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/commit/full_effects.smt2": {
+      "sha256": "5e262b47112a6aacef93d9ca0ed0a8cacd808ec998d2e480ca5845adae1e50d1",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/commit/invariant_claim.smt2": {
+      "sha256": "933e7a7c8d14ab718c013a34e281ed43f2cf5e5e68525fbe2a960fc4308e43a5",
+      "cvc5": "sat",
+      "z3": "sat",
+      "mode": "default"
+    },
+    "evidence/commit/local_codes.smt2": {
+      "sha256": "2b2d3b90f297d9567220011978b32795d7decf4d1dc3ee959f9ce3ca926206e1",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/commit/metadata_claim.smt2": {
+      "sha256": "01a5e2a2ea491650920db6b071fc55b2f82b1589cd267bac9f73e5f5b6a1a39d",
+      "cvc5": "sat",
+      "z3": "sat",
+      "mode": "default"
+    },
+    "evidence/commit/paths.smt2": {
+      "sha256": "2f8126e398b1609ac02c03ac7e2dac34a31ac071aa2f3ddd6dcaa164acdd9475",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/commit/protocol_rejection.smt2": {
+      "sha256": "c96b2dfde2fef6ba7e98dc9b31a9c90fbd0e59f294ef734ca15915eb8dffd71e",
+      "cvc5": "sat",
+      "z3": "sat",
+      "mode": "default"
+    },
+    "evidence/commit/reset_rebuild.smt2": {
+      "sha256": "6122f3f7a7bbb933e388ba31b9d87f2e979c64c6d17679133459b3ae063e914c",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/commit/result_code.smt2": {
+      "sha256": "2531b8e63dc2fdd7e66062f852c7cb6a34a110d94ae33a87e1f86934d475ccb4",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/commit/sequence.smt2": {
+      "sha256": "41ec6aafa631b808c705a3d51d4874a737805d2115f9e58178fd2f790b93a6a0",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/commit/transfer.smt2": {
+      "sha256": "783b1c58ed63422c462f24b1cd8ac0256dacc2e78ac4a40ded9144a618c2bae7",
+      "cvc5": "sat",
+      "z3": "sat",
+      "mode": "default"
+    },
+    "evidence/commit/unfunded_claim.smt2": {
+      "sha256": "c7d97a4fc52d8cc588489ae64754414c8ddea5a07e75155436b8ba73d5c4e5bd",
+      "cvc5": "sat",
+      "z3": "sat",
+      "mode": "default"
+    },
+    "evidence/decisions/decision.smt2": {
+      "sha256": "66930961f4d42cea3735775cceb1618a48b910f33538f144abe5ee995f043d39",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/decisions/reached.smt2": {
+      "sha256": "9f7d10c38c324901e8394536e4470e60bfcfb834c9803a2354c7f42df4017086",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/decisions/should_close.smt2": {
+      "sha256": "25a467bafb1028f888f35fda2e4943a8239de15580aa1b5111d704dafdd0d801",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/fields/amount_node.smt2": {
+      "sha256": "b048eee4b44d624926db7b7b4af7c56f4c0a0f554fe6709d578ef2adfca43844",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/fields/amount_scalar.smt2": {
+      "sha256": "0aef7c461dfb48561b4645abce0be8327969361eee8376f949c9e9c7472295c2",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/fields/field_delta.smt2": {
+      "sha256": "9b9c10da737122c45957c15b2b3a00b1b5dba04bbb3393fc8af9086966d7331a",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/fields/fixed_entry.smt2": {
+      "sha256": "34d2092839679641d50b18d79ea0eb9c08911589ffd1ae1991cf38321c5823f3",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/flow/admission.smt2": {
+      "sha256": "cf1d2ce3d0c89cdd3294389a63e5cfa16eeb220c2261dfbeaa5e676d3aae986e",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/flow/complete_paths.smt2": {
+      "sha256": "873f9a6bd5626d583406dc15dfddc25b4fd9bd68306297fb26bb39d7a775ed30",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/flow/conservation.smt2": {
+      "sha256": "cd94c8f2cfec3a38e6df54a78c8c2035858ee868398984550ea2326c15b42638",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/flow/credit.smt2": {
+      "sha256": "548b1cc1d2e639ad84276cce340ed2d2d8be7734fb8f263e9e14aa9e4abf8508",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/flow/debit.smt2": {
+      "sha256": "8571c4586d80464f356caaaaa10f4a3ca1c3494baa35a08ce0e0293242eba9db",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/flow/denied.smt2": {
+      "sha256": "029578e8317ff3d3b3244cb33ec90e5140951c2c2f1324ec728327103ed229a9",
+      "cvc5": "sat",
+      "z3": "sat",
+      "mode": "default"
+    },
+    "evidence/flow/destination.smt2": {
+      "sha256": "21b80392212a3f7347e637af2460d0a7d39bd58499f9806aa2c9f0797a265eea",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/flow/fee_and_sequence.smt2": {
+      "sha256": "47872580b037cc07226d549afbe1c6d6272b5e152e68b081e67e6f973a7fc876",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/flow/local_failure.smt2": {
+      "sha256": "bea4f3f70b0e987c873eb2b57aa291630d4dd061c8af017bd8dd8683d00526cb",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/flow/preauthorized.smt2": {
+      "sha256": "068129b2b6a5d3188110f578fe680c2fbaa6489068e59a434a2578ab54a9bb6f",
+      "cvc5": "sat",
+      "z3": "sat",
+      "mode": "default"
+    },
+    "evidence/flow/reserve.smt2": {
+      "sha256": "288d810a4108ccd3aa26732cd900bc1ab0af9a1984db8e1a8125e33ed469d16d",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/flow/small_deposit.smt2": {
+      "sha256": "3ef7fc8154b0b740300fdca2bda0967c4d18f892aa371bbae41a78be31c4f99e",
+      "cvc5": "sat",
+      "z3": "sat",
+      "mode": "default"
+    },
+    "evidence/flow/success.smt2": {
+      "sha256": "9ab46750167d414c6af3a0ce4b1bcd9a180fc3cb3729450218028ebcf40139b9",
+      "cvc5": "sat",
+      "z3": "sat",
+      "mode": "default"
+    },
+    "evidence/flow/unfunded.smt2": {
+      "sha256": "11623e3e691d6ec83d4a279b4dc3fdc5f78347aaf703678df2ceee7701a457c7",
+      "cvc5": "sat",
+      "z3": "sat",
+      "mode": "default"
+    },
+    "evidence/flow/wrong_sequence.smt2": {
+      "sha256": "80754cc02c549236839be6031ddaef4d93af2a3865a4dcaf2e3a3242cb80375e",
+      "cvc5": "sat",
+      "z3": "sat",
+      "mode": "default"
+    },
+    "evidence/guards/create_check.smt2": {
+      "sha256": "1cba5a7b2ced513414f20454e1f5ee795b70942a53eff869da9984cf70b3b2d2",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/guards/create_count.smt2": {
+      "sha256": "c6d6ba497da1b0704fe442baf64b9558f30ffcc2f7b6b7b75f99c51b095ebc49",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/guards/escrow_check.smt2": {
+      "sha256": "e655ea9e21afd3b97850e44b1e6d8755cca030f3dfa09ba401fe45687b1e4574",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/guards/line_freeze.smt2": {
+      "sha256": "5421e1029cd94b02c78397217bbfed68e4a7e1b618ee2c139f1478daedbcecce",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/guards/line_issue.smt2": {
+      "sha256": "1e4b80e0db1eeedecde45b0f8abe0f7020c5b0709f3642d399b512570a400309",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/guards/offer_check.smt2": {
+      "sha256": "185ee74260922b959f59fcf53e23056230524fa35e3c829bb39c1e1570eb8c3c",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/invariant/inv_balances.smt2": {
+      "sha256": "b8b1a2d43aa8531d0603d4e8ee0ea1f2fad3d6ca4958710c8127c47e947a0de7",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/invariant/inv_fee.smt2": {
+      "sha256": "77cddab4799de1620266bb173127dcf6e1ea836444c97499127fbafea9855fc7",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/invariant/inv_high.smt2": {
+      "sha256": "91100599deab465b3a4481d78161dd0cfd0e17a1e69c2524232aadec084a727c",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/invariant/inv_low.smt2": {
+      "sha256": "fe0ce00fb5f3ca5826ad3831b2153b8436063e178d214cfe727255b8e03e53a3",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/invariant/inv_net.smt2": {
+      "sha256": "d091fc8af05b756cd455a101f7e45532a1c9e42f96d576ef8e79a4bbdbf0ad61",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/operator_apply/applied.smt2": {
+      "sha256": "491714f71e927119fffe12c9cd09bd564354a449b2623bf9059b4ad719770767",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/operator_apply/attempts.smt2": {
+      "sha256": "be2fdf85fc9e272facad2c839764f3d412db1fb610600467be3ca44dd90c0bc9",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/operator_apply/burn.smt2": {
+      "sha256": "fcb2ffa82545f11a5784718b0a0d06f9ecd91dfff5cd6360ad8058bd8ab8e21e",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/operator_apply/final_code.smt2": {
+      "sha256": "b945d7bf2001c2867177436d0c090a69851366a01f90e1980df4ff0c632bb523",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/operator_apply/kind.smt2": {
+      "sha256": "976c99f83915d6e7260b9626fc3df04a183f689c53fc666a2f9a3182906f510f",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/operator_apply/metadata.smt2": {
+      "sha256": "e3877383251cd741bc660e02f6d53439c689afc7da659484501e84d044785aff",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/payment/claim.smt2": {
+      "sha256": "4dc86d68e896a2a29f5b833a24bc0e9c3dec9d51b0f5620b4e01f65c399ad3b6",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/payment/deposit.smt2": {
+      "sha256": "22b2498c4519dc276cc032420db4c68b5327c9d664c4c47c618fa07fde01a1d7",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/payment/features.smt2": {
+      "sha256": "5b76553e0375fc716035fe7cf995c16665cf19138463b94368b4d9e08e5a84bc",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/payment/flag_mask.smt2": {
+      "sha256": "74ba23e8acdc283fec893fa4d8a307921c09075550f388684060c01fe97ac15b",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/payment/flight.smt2": {
+      "sha256": "b754841bf4eed3b6e20c94711275ebee48a00d8b9278a44d5033cfa2e60472b1",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/payment/native_auth.smt2": {
+      "sha256": "1d32390b3e3e1afa59ab2aae3144d50603510a32961ee8e02290a27e62f1ecc4",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/payment/native_code.smt2": {
+      "sha256": "6a1d080dbb08516a168a3d0eeca5fd4d1b4524618f971cb523d00439ff48b62d",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/payment/native_dst.smt2": {
+      "sha256": "fdd6b1ea31271e97e6ed07e4d6887aa7f9de41da875bffc3bc8eb27ae027a5f2",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/payment/native_password.smt2": {
+      "sha256": "5a02427614b46873c822e80f68ac9c86665a7944e3d2ed17380c4ec96e0cd69d",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/payment/native_src.smt2": {
+      "sha256": "bf8fdc80263d703a8fe768da608b30df0474a1f99641e6d3bfa7070ac343fcd6",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/payment/single.smt2": {
+      "sha256": "bb6fca6a1eabadf0bbbc459bc73f90680d0ba62bb38b026d8bb83ce5140ae4dd",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/claim_checked_code.smt2": {
+      "sha256": "9808a81942073927ef7b72b2472bfa530277f328cb5ed3146d46a7073b7edb2d",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/claim_checked_fee.smt2": {
+      "sha256": "0b07dbdc5b0209285beb5a07083f91d70816daf1034e5a6d0264fd2f3b147215",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/claim_code.smt2": {
+      "sha256": "d3670da9dbbbf15ed97ecf838ca6ab056c8f8132b2901f42766a4cc4b5cb21e7",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/claim_fee.smt2": {
+      "sha256": "b8b9ec1eaff00b57514bd89391f9a201f58464082930412d6f07cbcf4c370b6b",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/claim_scope.smt2": {
+      "sha256": "b73c483208ff93948ef5f5f7b10cafada341ed136c6aa19b9a0bbfd0b69af613",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/reset_balance.smt2": {
+      "sha256": "e3688efd75bca50c91ce164e4fe38d11fe2c03798f9afd6d0a5ffb7616ac8edb",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/reset_code.smt2": {
+      "sha256": "286e5672b926e6c8baec3c64caedf00c1d2403cd805dad941899d37efe991a72",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/reset_count.smt2": {
+      "sha256": "ead924d39442790fda361b51c96e8ee98994560240437fe487d1dec6429294db",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/reset_count_present.smt2": {
+      "sha256": "bb64f271271f487726a8550d08ebfa0aa74d5cd0af818640c41f39dbf1e0ceb3",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/reset_discard.smt2": {
+      "sha256": "94129490a09a37f5a33d377edf44d0371cc227b618ee9c234f237799a8d09db0",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/reset_fee.smt2": {
+      "sha256": "b27e112accaeb634e5e1b37aa81603034f6a815651528847c295951e6f651173",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/reset_present.smt2": {
+      "sha256": "cb2f0edf3113e1c113bb6ea63bf2ed221227c9ef21275ce2bdbcd19f3ac178aa",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/reset_proposal.smt2": {
+      "sha256": "2822c108a9b9aaa2a1ffd2014848fb4b83580a36295e2d067a725cb56802b7b6",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/reset_sequence.smt2": {
+      "sha256": "720afca443c7c7c0e67222495bab81e121a0711ecc5542b54dcd3b7274378b48",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/reset_ticket.smt2": {
+      "sha256": "45f61141831be4cb862d082644f7e0ba64414bb1b70f4695a199aab634de82dd",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/reset/reset_updates.smt2": {
+      "sha256": "c5d3bbd0acb0e6c1527609a254b21cc0ce4dd4766cd0ae539dcf6c69c0abf298",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/add_fits.smt2": {
+      "sha256": "47b847455b11a313e97e2444f46d364f74790da8166dce3b8556bfb3b4d517a3",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/add_value.smt2": {
+      "sha256": "40f4fef386de811efb248b1c934801bf6bc85ec1abe50918cdfc1f2186ea5d6c",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/claim.smt2": {
+      "sha256": "729acc0c0938390adde5bfa7d2ea4e2edddbcfc5918f5ed31ee1a522d3969e68",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/effective.smt2": {
+      "sha256": "5ebfed5fec663373c82d5ee00c6ec10e94ac733d043a58b15f812d5d7e53a7f0",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/failure.smt2": {
+      "sha256": "5347168f42413ec4a504a1aeb9752bb7276dbcaa5a3951e6c7d044eae6a9c58c",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/local_error.smt2": {
+      "sha256": "dc2e6453c2d155dcd57c9b41d08a5afc0a7eb44e3ead74538b3925b03de1a9d2",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/malformed.smt2": {
+      "sha256": "14c9c423645c130e29253e2eac560d30de0e242a00865455473ad37212b03bef",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/next_res.smt2": {
+      "sha256": "c8d0504844481b8ea4f5b172a6d65504efd4fa9d460e70dfb2125aebcb06bf72",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/proxy_eq.smt2": {
+      "sha256": "78c4d400f8c33c64aee286b70437cb91f7d7d253d44e072163605c0d34c839f9",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/proxy_ge.smt2": {
+      "sha256": "36e4e6bec12d3e82607100be7e6899b296176237a5632412a8d5b8d636473b3a",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/proxy_gt.smt2": {
+      "sha256": "7e97755f3ec9119ccead5149e7131db7431112c272801c83f3e852987c40a2a2",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/proxy_le.smt2": {
+      "sha256": "0aa1147a842c53defd6ddf5890394f1c107f8ff369dd566b6de824376a5eff19",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/proxy_lt.smt2": {
+      "sha256": "9c36fb1cbc6661c68ed0a7c9b0b14142e7ccdd3d1503e27ec1f17196dcd849c4",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/retry.smt2": {
+      "sha256": "6d6bf56498edede6f8c181299ead63beed3fdc7ee1234beb9f5ecb2057e65538",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/rounded.smt2": {
+      "sha256": "c173058381f39528f3f926c3879b2a60a2513b608d4ec163909dc3374e60c6b3",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/sub_fits.smt2": {
+      "sha256": "ab95f885247c48e6b23337635a658187ebbe18cbb87e75ad02b4c62300706937",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/sub_value.smt2": {
+      "sha256": "377d0e9631aeaf83a644b3166034b19da33edf483cde4f1d3c3a6c188f2e092c",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/success.smt2": {
+      "sha256": "de4817d999b92aa0f710cc6283f23d64f969870005363ff320f96f9eb00237a8",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/smt/valid.smt2": {
+      "sha256": "748b841bd2022b8dbef9e80166acd03d272df950b42cb25169fd250f1c79684b",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/check_prior.smt2": {
+      "sha256": "d89304b72961ce188b994636cbb2518e79cb08023340b247b63db23839ac22fe",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/check_seq.smt2": {
+      "sha256": "a4e7ea3579aef40f0200c6ed459ba98fa2f70595c6ae076c91cfb1ca00874cfa",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/consume_cleanup.smt2": {
+      "sha256": "c9c1870ed7ed68f6115d808a3e5e4ac6215cc0b57cbb1c0ea6b9bca49967714a",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/consume_code.smt2": {
+      "sha256": "f1aa7632a3e908ecea9955d9a50e7cfc29b8b55addc7f8ca0ca6c4f8950f3d58",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/consume_count.smt2": {
+      "sha256": "73e8a25ad215450fb12fe547d881bb346d4270f5ed506f2b370251aa56216a8b",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/consume_dir.smt2": {
+      "sha256": "3b817582f5092e46ebf5a17322d8cca6d02fa888119b4f4af7a134b1bc9d1118",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/consume_erase.smt2": {
+      "sha256": "20f611e72d5d61548507525307a96a2bf0c53ae93d059b23b62f088fdc86a6a1",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/consume_owner.smt2": {
+      "sha256": "9eca11b5856c94559124aff9a13634713ffba53fb3a81de546bd19ffe9901312",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/consume_present.smt2": {
+      "sha256": "f5a14c5b92ae180d954240d141a848128e20c0f9edcd32a78a89ebc567bfbf7f",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/consume_seq.smt2": {
+      "sha256": "cf8a729967ada505f451e5e2ffb9d27d81b989269b4b514d0a69cf61165868ed",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/fee_balance.smt2": {
+      "sha256": "b5eedb0d8a351ffef27f350e6466a34be938cac668b1a90db7db1bce956ccccb",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/fee_code.smt2": {
+      "sha256": "657cd439a0cf68069b9cb437caa6edf94db06efb58ba210811fb76602b0439ff",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/fee_present.smt2": {
+      "sha256": "bf8d3ca4c186eebe63112b1c0c032f6c145535604eee298fb00638943d250c7a",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/fee_update.smt2": {
+      "sha256": "d2a188cb9e71b815a0b77ec205e905fe2130f60f342631ddc42dd06cddf40d12",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/payer_field.smt2": {
+      "sha256": "61744bf17427c75ee6032af15d1e0e3555a92bb7a79c21423ac75fe2aca19421",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/payer_id.smt2": {
+      "sha256": "0ef12e7f71dc5fe10cb25bac454471dfc4b0c2f353423e3e3f7e0470f57bb430",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/payer_key.smt2": {
+      "sha256": "fffba7f318921ffcb3e9bfd006270a52222e50acefcd2fb6057e1a66842584aa",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/payer_type.smt2": {
+      "sha256": "3826b30a00cd50ff1384c6046d11bc16a7904b3b463a0a629862400b28ddf3da",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/seq_ticket.smt2": {
+      "sha256": "174e43bbc56505294df394d1edfc1b3a221495d4d6400b992fbc43cd82ffb62a",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/seq_value.smt2": {
+      "sha256": "ea0dd30c6095e23ce0fec0fc4885d392f74417c46f422cd673b27ade8dbd0ce9",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/transactor/tx_payer.smt2": {
+      "sha256": "ba416a7d0aef6c4331ee4419c7acd5ec11c35aea872d9c1e6b74b606b8f567df",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/vault/vault_delta.smt2": {
+      "sha256": "1003978e78ecd1783a2d0e85ebc3110881ae295f8d840f76eeae948847822d58",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/vault/vault_expired.smt2": {
+      "sha256": "6f4215379024d0285acc8fee186020c236d3aa1b13baf5040ca98784dbadba78",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/vault/vault_gap.smt2": {
+      "sha256": "13dd81e2b3533bef72b730e27b6f71142a994f5df38f8260c892ec11f50c6a07",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/vault/vault_phase.smt2": {
+      "sha256": "9ec35c6d0b521831d024a41126a3581e6359331d3b30cb38984149f0d8eef59a",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/vault/vault_present.smt2": {
+      "sha256": "ca9c90a30e92ca092feb7064a77fc05ac3119b49cea58cc2bd1c269be203197b",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    },
+    "evidence/vault/vault_remove.smt2": {
+      "sha256": "03b952b0baa26d0a7b245b6f9975dcd5da4de86839f290d4d4891181f5b63589",
+      "cvc5": "unsat",
+      "z3": "unsat",
+      "mode": "default"
+    }
+  }
+}

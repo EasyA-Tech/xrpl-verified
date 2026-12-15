@@ -1,0 +1,63 @@
+{
+  "cases": 15100,
+  "cases_sha256": "c7e01352a39bb7760c30f4eaab2055a8fab44518c7551bbe7e9ce79c28e1b459",
+  "control_disagreements": {
+    "cached_input": 147,
+    "correction": 291,
+    "counter": 18,
+    "dry": 968,
+    "forward_done": 3374,
+    "forward_limited": 1142,
+    "gives_in": 2672,
+    "gives_out": 272,
+    "input_fee": 2784,
+    "limit_in": 5202,
+    "limit_out": 1043,
+    "mismatch": 5381,
+    "output_fee": 336,
+    "reverse_done": 18,
+    "reverse_limited": 270,
+    "validate_input": 494,
+    "validate_output": 989
+  },
+  "groups": {
+    "arithmetic": 384,
+    "budget": 108,
+    "correction": 7776,
+    "limits": 2656,
+    "sequence": 1512,
+    "sum": 1944,
+    "validity": 720
+  },
+  "modes": {
+    "forward": 6100,
+    "reverse": 2540,
+    "validFwd": 6460
+  },
+  "observations": {
+    "budget_limit": 36,
+    "consumptions": 24008,
+    "inactive": 72,
+    "keyless_consumptions": 1512,
+    "skipped": 252,
+    "stopped": 8515,
+    "uncaught_arithmetic": 168,
+    "uncaught_dry": 656,
+    "with_cache": 14671,
+    "with_consumption": 14206,
+    "with_skips": 168
+  },
+  "pairs": {
+    "01": 5076,
+    "10": 5108,
+    "11": 4916
+  },
+  "results_sha256": "7b25436d1b412b90e0f385b0875cab1d46d1865de4c37f02e94d98ec923fe85d",
+  "validation": {
+    "failed_with_output": 5381,
+    "failed_zero": 789,
+    "no_cache": 45,
+    "success": 226,
+    "uncaught_arithmetic": 64
+  }
+}

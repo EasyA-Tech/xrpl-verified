@@ -1,0 +1,42 @@
+{
+  "cases": 54368,
+  "cases_sha256": "f597df9cc2dc95e39c7caa3a659d4023bfdf6ce12660c702ebb6d9b4228d18c3",
+  "control_disagreements": {
+    "compare": 5472,
+    "directed": 3696,
+    "division": 2304,
+    "minimum": 208,
+    "minus": 6679,
+    "nearest": 172,
+    "negative": 1728,
+    "overflow": 9312,
+    "positive": 1600,
+    "scale": 3456,
+    "shrink": 128,
+    "underflow": 6565
+  },
+  "different_across_profiles": 1769,
+  "groups": {
+    "alignment": 11264,
+    "arith": 17328,
+    "constructor": 8880,
+    "cusp": 1920,
+    "random": 4608,
+    "ratio": 10368
+  },
+  "results": {
+    "division": 1152,
+    "equal": 304,
+    "less": 2736,
+    "negative": 19392,
+    "overflow": 3472,
+    "positive": 20592,
+    "zero": 3984
+  },
+  "results_sha256": "17a2c53c92fc3aab138e604558758788bfad533d4a00e4208868adec1fc193cf",
+  "scale_differences": {
+    "0": 350,
+    "1": 0,
+    "2": 375
+  }
+}

@@ -1,0 +1,239 @@
+// Native-only adapter around source sections inserted by bridge_native.py.
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <map>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace xrpl {
+using TER = int;
+using AccountID = unsigned;
+using Keylet = unsigned;
+using Money = std::uint64_t;
+@@ter@@
+@@predicates@@
+
+template<class X> [[noreturn]] void Throw(char const* msg) { throw X(msg); }
+[[noreturn]] void unexpected() { throw std::logic_error("unexpected adapter operation"); }
+struct Sink { Sink& operator<<(char const*) { return *this; } };
+namespace beast {
+constexpr int kZero = 0;
+struct Journal { Sink trace() { return {}; } Sink fatal() { return {}; } };
+}
+#define JLOG(x) (x)
+#define XRPL_ASSERT(x, msg) do { if (!(x)) unexpected(); } while (0)
+
+struct MPTIssue {};
+struct Asset { template<class T> bool holds() const { return false; } };
+bool v2;
+constexpr int featureMPTokensV2 = 1, fixXChainRewardRounding = 2;
+bool isFeatureEnabled(int id, bool) {
+    if (id != featureMPTokensV2) unexpected();
+    return v2;
+}
+struct STAmount;
+struct Number {
+    enum class RoundingMode { ToNearest, Downward };
+    inline static auto mode = RoundingMode::ToNearest;
+    static RoundingMode setround(RoundingMode next) {
+        auto old = mode;
+        mode = next;
+        return old;
+    }
+    static RoundingMode getround() { return mode; }
+    explicit Number(STAmount const&) { unexpected(); }
+    Number operator/(Number const&) const { unexpected(); }
+};
+struct SaveNumberRoundMode {
+    Number::RoundingMode old;
+    ~SaveNumberRoundMode() { Number::setround(old); }
+};
+struct NumberRoundModeGuard : SaveNumberRoundMode {
+    explicit NumberRoundModeGuard(Number::RoundingMode mode)
+      : SaveNumberRoundMode{Number::setround(mode)} {}
+};
+constexpr Money kTenTO17 = 100000000000000000ULL;
+Money muldiv(Money a, Money b, Money c) {
+    if (!c) unexpected();
+    auto v = static_cast<unsigned __int128>(a) * b / c;
+    if (v > std::numeric_limits<Money>::max()) unexpected();
+    return static_cast<Money>(v);
+}
+struct STAmount {
+    static constexpr Money kMinValue = 1000000000000000ULL;
+    Money value;
+    STAmount(Money v = 0) : value(v) {}
+    STAmount(Asset const&, Number const&) { unexpected(); }
+    STAmount(Asset const&, Money m = 0, int exp = 0, bool neg = false) : value(m) {
+        if (neg || exp > 0 || Number::getround() != Number::RoundingMode::Downward)
+            unexpected();
+        while (exp++ < 0) value /= 10;
+    }
+    bool native() const { return true; }
+    bool integral() const { return true; }
+    bool negative() const { return false; }
+    Money mantissa() const { return value; }
+    int exponent() const { return 0; }
+    Asset asset() const { return {}; }
+    template<class T> bool holds() const { return false; }
+    void setIssue(Asset const&) {}
+    STAmount zeroed() const { return {}; }
+    auto operator<=>(STAmount const&) const = default;
+    STAmount operator+(STAmount b) const {
+        if (value > std::numeric_limits<Money>::max() - b.value) unexpected();
+        return value + b.value;
+    }
+    STAmount operator-(STAmount b) const {
+        if (value < b.value) unexpected();
+        return value - b.value;
+    }
+    STAmount& operator+=(STAmount b) { return *this = *this + b; }
+};
+@@divide@@
+
+struct STXChainBridge {
+    enum class ChainType { Locking, Issuing };
+    static ChainType otherChain(ChainType t) {
+        return t == ChainType::Locking ? ChainType::Issuing : ChainType::Locking;
+    }
+    Asset issue(ChainType) const { return {}; }
+    AccountID door(ChainType t) const { return t == ChainType::Issuing ? 1 : 8; }
+};
+namespace keylet {
+Keylet account(AccountID a) { return a; }
+Keylet ownerDir(AccountID a) { return a + 100; }
+}
+constexpr Keylet claimKey = 99;
+constexpr int lsfRequireDestTag = 1, lsfDepositAuth = 2;
+struct BalanceField {} constexpr sfBalance{};
+struct AccountField {} constexpr sfAccount{};
+struct NodeField {} constexpr sfOwnerNode{};
+struct SeqField {} constexpr sfSequence{};
+
+struct SLE {
+    Keylet id;
+    AccountID who;
+    STAmount balance;
+    unsigned sequence = 0, owners = 0;
+    int flags = 0;
+    explicit SLE(Keylet i) : id(i), who(i) {}
+    Keylet key() const { return id; }
+    bool isFlag(int f) const { return flags & f; }
+    void setAccountID(AccountField, AccountID a) { who = a; }
+    void setFieldU32(SeqField, unsigned s) { sequence = s; }
+    STAmount& operator[](BalanceField) { return balance; }
+    AccountID operator[](AccountField) const { return who; }
+    unsigned operator[](NodeField) const { return 31; }
+};
+using Row = std::shared_ptr<SLE>;
+struct PaymentSandbox {
+    std::map<Keylet,Row> rows;
+    bool auth = false, dir = false, applied = false;
+    PaymentSandbox() = default;
+    explicit PaymentSandbox(PaymentSandbox* p) : auth(p->auth), dir(p->dir) {
+        for (auto const& [k,v] : p->rows) rows[k] = std::make_shared<SLE>(*v);
+    }
+    Row add(Keylet k, Money balance, int flags = 0) {
+        auto row = std::make_shared<SLE>(k);
+        row->balance = balance;
+        row->sequence = k + 100;
+        row->owners = 2;
+        row->flags = flags;
+        insert(row);
+        return row;
+    }
+    Row peek(Keylet k) const {
+        auto it = rows.find(k);
+        return it == rows.end() ? nullptr : it->second;
+    }
+    Row read(Keylet k) const { return peek(k); }
+    void insert(Row const& x) { if (!rows.emplace(x->key(), x).second) unexpected(); }
+    void update(Row const& x) { if (peek(x->key()) != x) unexpected(); }
+    void erase(Row const& x) { if (!rows.erase(x->key())) unexpected(); }
+    unsigned seq() const { return 9876; }
+    struct Fees { STAmount reserve = 10; };
+    Fees fees() const { return {}; }
+    struct Rules { bool enabled(int id) const {
+        if (id != fixXChainRewardRounding) unexpected();
+        return true;
+    }};
+    Rules rules() const { return {}; }
+    bool dirRemove(Keylet k, unsigned page, Keylet obj, bool keep) const {
+        if (obj != claimKey || k != keylet::ownerDir(peek(obj)->who) || page != 31 || !keep)
+            unexpected();
+        return dir;
+    }
+    void apply(PaymentSandbox& out) const {
+        out.rows = rows;
+        out.applied = true;
+    }
+};
+bool DepositPreauthEntryR(AccountID, AccountID, PaymentSandbox const& psb) { return psb.auth; }
+STAmount accountReserve(PaymentSandbox const&, Row const&, beast::Journal) { return 7; }
+void decreaseOwnerCountForObject(PaymentSandbox&, Row const& who, Row const& obj,
+    unsigned n, beast::Journal) {
+    if (!who || obj->who != who->who || who->owners < n) unexpected();
+    who->owners -= n;
+}
+struct STPathSet {};
+enum class OfferCrossing { No };
+struct Flow { TER result() const { unexpected(); } };
+template<class... Args> Flow flow(Args const&...) { unexpected(); }
+
+@@methods@@
+} // namespace xrpl
+
+int main() {
+    using namespace xrpl;
+    char mode;
+    while (std::cin >> mode) {
+        if (!(std::cin >> v2)) unexpected();
+        if (mode == 'D') {
+            Money pool, count;
+            if (!(std::cin >> pool >> count)) unexpected();
+            NumberRoundModeGuard guard(Number::RoundingMode::Downward);
+            std::cout << divide(STAmount{pool},STAmount{count},Asset{}).value << '\n';
+            continue;
+        }
+        if (mode != 'F') unexpected();
+        PaymentSandbox view;
+        bool keep, hasTag, bypass, present;
+        AccountID dst, owner;
+        Money amount, pool, doorFunds, ownerFunds;
+        unsigned state, count;
+        if (!(std::cin >> keep >> dst >> owner >> amount >> pool >> hasTag >> bypass
+                       >> present >> view.dir >> view.auth >> doorFunds >> ownerFunds
+                       >> state >> count)) unexpected();
+        std::vector<AccountID> recipients(count);
+        for (auto& d : recipients) if (!(std::cin >> d)) unexpected();
+        view.add(1,doorFunds);
+        view.add(2,ownerFunds,state >= 4 ? state-3 : 0);
+        if (state != 0) view.add(3,40,state < 4 ? state-1 : 0);
+        view.add(4,60);
+        view.add(6,12,lsfDepositAuth);
+        view.add(7,70,lsfRequireDestTag);
+        if (present) view.add(claimKey,0)->who = owner;
+        auto r = finalizeClaimHelper(view,{},dst,
+            hasTag ? std::optional<std::uint32_t>(3) : std::nullopt,
+            owner,STAmount{amount},owner,STAmount{pool},recipients,
+            STXChainBridge::ChainType::Locking,claimKey,
+            keep ? OnTransferFail::KeepClaim : OnTransferFail::RemoveClaim,
+            bypass ? DepositAuthPolicy::DstCanBypass : DepositAuthPolicy::Normal,{});
+        if (Number::getround() != Number::RoundingMode::ToNearest) unexpected();
+        std::cout << r.mainFundsTer.value() << ' ' << r.rewardTer.value_or(999)
+                  << ' ' << r.rmSleTer.value_or(999) << ' ' << r.ter() << ' '
+                  << r.isTesSuccess() << ' ' << view.applied << ' '
+                  << (present && !view.peek(claimKey));
+        for (unsigned id=1; id<=7; ++id) {
+            if (auto a = view.peek(id))
+                std::cout << ' ' << a->balance.value << ' ' << a->sequence << ' ' << a->owners;
+            else std::cout << " -1 -1 -1";
+        }
+        std::cout << '\n';
+    }
+}

@@ -1,0 +1,274 @@
+// The endpoint and its freeze, reserve and balance helpers share a typed view.
+#include <algorithm>
+#include <array>
+#include <compare>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
+namespace boost::container {template<class T>using flat_set=std::set<T>;}
+namespace xrpl {
+using N=std::uint64_t;
+using U32=std::uint32_t;
+using TER=int;
+using AccountID=N;
+using Currency=N;
+using UInt256=N;
+using Opt=std::optional<N>;
+using std::to_string;
+@@ter@@
+@@mode@@
+@@ledger@@
+#define JLOG(x) (x)
+#define XRPL_ASSERT(x,msg) do{if(!(x))std::abort();}while(false)
+#define UNREACHABLE(msg) std::abort()
+[[noreturn]] void invalid(){std::abort();}
+namespace beast {
+constexpr N kZero=0;
+struct Journal {
+    int sink=0;
+    static int getNullSink(){return 0;}
+    Journal trace()const{return {};}
+    Journal debug()const{return {};}
+    Journal error()const{return {};}
+    Journal fatal()const{return {};}
+    Journal warn()const{return {};}
+    template<class T>Journal operator<<(T const&)const{return {};}
+};
+}
+struct XRPAmount {
+    N x;
+    XRPAmount(N n=0):x(n){}
+    auto operator<=>(XRPAmount const&)const=default;
+    XRPAmount operator*(U32 n)const{return XRPAmount(x*n);}
+    XRPAmount operator+(XRPAmount n)const{return XRPAmount(x+n.x);}
+};
+std::string to_string(XRPAmount a){return std::to_string(a.x);}
+struct EitherAmount {
+    XRPAmount value;
+    EitherAmount(XRPAmount n):value(n){}
+    template<class T>bool holds()const{return std::is_same_v<T,XRPAmount>;}
+    template<class T>T const& get()const{return value;}
+};
+struct STAmount {
+    static constexpr N kURateOne=(85ULL<<56)+1000000000000000ULL;
+    N n=0;
+    bool operator<(XRPAmount y)const{return n<y.x;}
+    STAmount operator-(XRPAmount y)const{return {n-y.x};}
+    std::string getFullText()const{return to_string(n);}
+    XRPAmount xrp()const{return XRPAmount(n);}
+};
+STAmount toSTAmount(XRPAmount x){return {x.x};}
+struct Quality {N tag;};
+struct Issue {};
+struct MPTIssue {N getMptID()const{return 12;}};
+struct Asset {
+    bool token;
+    template<class A,class B>int visit(A a,B b)const{return token?b(MPTIssue{}):a(Issue{});}
+};
+N const& xrpAccount(){static N const zero=0;return zero;}
+N xrpCurrency(){return 0;}
+int xrpIssue(){return 0;}
+enum Field {sfSponsor,sfSponsoringAccountCount,sfOwnerCount,sfSponsoredOwnerCount,
+            sfSponsoringOwnerCount,sfBalance,sfAMMID,sfAsset,sfAsset2};
+enum {ltACCOUNT_ROOT,fixFrozenLPTokenTransfer};
+struct SLE {
+    using ConstRef=SLE const*;
+    bool pseudo=false,sponsored=false,hasAmm=false;
+    U32 accounts=0,owner=1,covered=0,covering=0;
+    U32 flags=0;
+    N balance=100;
+    bool isFlag(U32 v)const{return (v&flags)!=0;}
+    bool isFieldPresent(Field f)const{return f==sfSponsor?sponsored:hasAmm;}
+    U32 getFieldU32(Field)const{return accounts;}
+    U32 at(Field f)const{return f==sfOwnerCount?owner:f==sfSponsoredOwnerCount?covered:covering;}
+    int getType()const{return ltACCOUNT_ROOT;}
+    STAmount getFieldAmount(Field)const{return {balance};}
+    int operator[](Field f)const{return int(f);}
+};
+bool isPseudoAccount(SLE::ConstRef p){return p->pseudo;}
+@@owner@@
+struct Fees {
+    XRPAmount reserve=0,increment=1;
+    @@fees@@
+};
+struct Key {int tag;N id;};
+namespace keylet {
+Key account(N id){return {0,id};}
+Key trustLine(N id,Issue const&){return {1,id};}
+Key mptoken(N,N id){return {2,id};}
+Key trustLine(N,N,Currency){return {3,0};}
+Key amm(N){return {4,0};}
+}
+struct ReadView {
+    SLE root,trust;
+    bool present=true,line=true,token=true,fix=false,pool=true,frozen=false;
+    Fees charges;
+    SLE::ConstRef read(Key k)const{
+        if(k.tag==0)return present&&k.id?&root:nullptr;
+        if(k.tag==3)return line?&trust:nullptr;
+        if(k.tag==4)return pool?&root:nullptr;
+        invalid();
+    }
+    bool exists(Key k)const{return k.tag==1?line:token;}
+    ReadView const& rules()const{return *this;}
+    bool enabled(int)const{return fix;}
+    Fees const& fees()const{return charges;}
+    OwnerCounts ownerCountHook(N,OwnerCounts c)const{return c;}
+    STAmount balanceHookIOU(N,N,STAmount balance)const{return balance;}
+};
+bool isLPTokenFrozen(ReadView const& view,N,int,int){return view.frozen;}
+@@freeze@@
+@@liquid@@
+struct ApplyView:ReadView {};
+struct PaymentSandbox:ApplyView {
+    bool sent=true,called=false;
+    N src=0,dst=0,amount=0;
+};
+int accountSend(PaymentSandbox& sb,N src,N dst,STAmount amount,beast::Journal){
+    sb.called=true;sb.src=src;sb.dst=dst;sb.amount=amount.n;
+    return sb.sent?0:128;
+}
+enum class DebtDirection {Issues,Redeems};
+enum class StrandDirection {Forward,Reverse};
+struct StrandContext {
+    ReadView view;
+    beast::Journal j;
+    bool isFirst=false,isLast=false;
+    Asset strandDeliver{};
+    OfferCrossing offerCrossing=OfferCrossing::No;
+    mutable std::array<std::set<int>,2> seenDirectAssets;
+    N strandSize=1;
+};
+struct Step {
+    virtual ~Step()=default;
+    virtual std::optional<std::pair<AccountID,AccountID>> directStepAccts()const=0;
+    virtual std::optional<EitherAmount> cachedIn()const=0;
+    virtual std::optional<EitherAmount> cachedOut()const=0;
+    virtual DebtDirection debtDirection(ReadView const&,StrandDirection)const=0;
+    virtual std::pair<std::optional<Quality>,DebtDirection> qualityUpperBound(ReadView const&,DebtDirection)const=0;
+    virtual std::pair<bool,EitherAmount> validFwd(PaymentSandbox&,ApplyView&,EitherAmount const&)=0;
+    virtual bool equal(Step const&)const=0;
+    virtual std::string logString()const=0;
+};
+template<class I,class O,class D>struct StepImp:Step {};
+@@end@@
+template<class T>void emit(T v){std::cout<<' '<<v;}
+bool bit(N n,N i){return n&(N(1)<<i);}
+void freeze(ReadView& v,N z){
+    v.root.flags=bit(z,0)?lsfGlobalFreeze:0;
+    v.trust.flags=(bit(z,1)?lsfHighFreeze:0)|(bit(z,2)?lsfLowFreeze:0)
+                 |(bit(z,3)?lsfHighDeepFreeze:0)|(bit(z,4)?lsfLowDeepFreeze:0);
+    v.fix=bit(z,5);v.root.hasAmm=bit(z,6);v.pool=bit(z,7);v.frozen=bit(z,8);
+}
+void make(){
+    N account,mask,z;
+    if(!(std::cin>>account>>mask>>z))invalid();
+    StrandContext c{};
+    c.isFirst=bit(mask,0);c.isLast=bit(mask,1);
+    c.offerCrossing=bit(mask,2)?OfferCrossing::Yes:OfferCrossing::No;
+    c.strandDeliver.token=bit(mask,3);
+    c.view.line=bit(mask,4);c.view.token=bit(mask,5);
+    c.view.present=bit(mask,6);
+    for(N i=0;i<2;++i)if(bit(mask,7+i))c.seenDirectAssets[i].insert(xrpIssue());
+    freeze(c.view,z);
+    auto [code,step]=makeXrpEndpointStep(c,account);
+    emit(code);emit(bool(step));
+    for(auto const& seen:c.seenDirectAssets)emit(seen.count(xrpIssue()));
+    if(step){
+        auto pair=step->directStepAccts().value();
+        emit(pair.first);emit(pair.second);
+        auto* crossing=dynamic_cast<XRPEndpointOfferCrossingStep*>(step.get());
+        emit(bool(crossing));
+        ReadView v;
+        auto const free=crossing?crossing->xrpLiquid(v):
+            dynamic_cast<XRPEndpointPaymentStep&>(*step).xrpLiquid(v);
+        emit(99-int(free.x));
+    }
+}
+void check(){
+    N src,dst,z;
+    ReadView v;
+    if(!(std::cin>>src>>dst>>v.present>>v.line>>z))invalid();
+    freeze(v,z);
+    emit(checkFreeze(v,src,dst,0));
+}
+N balance(){
+    ReadView v;
+    U32 base,increment;
+    int adj;
+    if(!(std::cin>>v.present>>v.root.pseudo>>v.root.sponsored>>v.root.accounts>>v.root.owner
+        >>v.root.covered>>v.root.covering>>v.root.balance>>base>>increment>>adj))invalid();
+    v.charges=Fees{XRPAmount(base),XRPAmount(increment)};
+    return xrpLiquid(v,7,adj,{}).x;
+}
+void move(){
+    bool crossing,last,sent,has;
+    N op,funds,request,cache;
+    if(!(std::cin>>crossing>>last>>op>>funds>>request>>sent>>has>>cache))invalid();
+    StrandContext c{};
+    c.isLast=last;c.isFirst=!last;
+    PaymentSandbox sb;
+    sb.charges=Fees{XRPAmount(0),XRPAmount(0)};
+    ApplyView af;
+    boost::container::flat_set<UInt256> keys;
+    auto run=[&](auto step){
+        if(has){
+            sb.root.balance=cache;
+            step.revImp(sb,af,keys,XRPAmount(cache));
+        }
+        sb.root.balance=funds;sb.sent=sent;sb.called=false;
+        if(op==2){
+            auto [valid,amount]=step.validFwd(sb,af,EitherAmount(XRPAmount(request)));
+            emit(valid);emit(amount.value.x);
+        }else{
+            auto result=op?step.fwdImp(sb,af,keys,XRPAmount(request)):
+                           step.revImp(sb,af,keys,XRPAmount(request));
+            emit(result.first.x);emit(result.second.x);
+        }
+        emit(sb.called);
+        if(sb.called){emit(sb.src);emit(sb.dst);emit(sb.amount);}
+        auto prior=step.cachedIn();
+        if(bool(prior)!=bool(step.cachedOut())||(prior&&prior->value!=step.cachedOut()->value))invalid();
+        emit(bool(prior));emit(prior?prior->value.x:0);
+    };
+    if(crossing)run(XRPEndpointOfferCrossingStep(c,7));
+    else run(XRPEndpointPaymentStep(c,7));
+}
+std::unique_ptr<Step> example(bool crossing,bool last,N account){
+    StrandContext c{};c.isLast=last;c.isFirst=!last;
+    if(crossing)return std::make_unique<XRPEndpointOfferCrossingStep>(c,account);
+    return std::make_unique<XRPEndpointPaymentStep>(c,account);
+}
+void compare(){
+    bool ca,la,cb,lb;N a,b;
+    if(!(std::cin>>ca>>la>>a>>cb>>lb>>b))invalid();
+    auto s=example(ca,la,a),t=example(cb,lb,b);
+    emit(s->equal(*t));emit(test::xrpEndpointStepEqual(*s,b));
+}
+void row(N mode){
+    std::cout<<mode;
+    if(mode==0)make();
+    else if(mode==1)check();
+    else if(mode==2)emit(balance());
+    else if(mode==3)move();
+    else if(mode==4)compare();
+    else invalid();
+    std::cout<<'\n';
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);std::cin.tie(nullptr);
+    unsigned group,mode;
+    while(std::cin>>group>>mode)xrpl::row(mode);
+    if(!std::cin.eof())return 1;
+}
+

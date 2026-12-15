@@ -1,0 +1,368 @@
+// Typed observations for the pinned applyGuts and applyHybrid methods.
+// @@ markers are replaced by excerpts from the checked sources.
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <functional>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+// All products here are nonnegative and below 2^95. Substitute the compiler's
+// signed 128-bit scalar for the multiprecision integer used by the release.
+namespace boost::multiprecision { using int128_t = __int128; }
+
+namespace xrpl {
+using TER = int;
+using U32 = std::uint32_t;
+using U64 = std::uint64_t;
+using I64 = std::int64_t;
+using UInt256 = U64; // domain ID observation, zero denotes absent in fixture text
+using XRPAmount = I64;
+using Opt = std::optional<U64>;
+using std::to_string;
+using NetClock = std::chrono::system_clock;
+
+@@ter@@
+@@success@@
+@@constants@@
+@@parity@@
+[[noreturn]] void invalid() { throw std::logic_error("unexpected adapter operation"); }
+template<class E> [[noreturn]] void Throw(char const* msg) { throw E(msg); }
+#define XRPL_ASSERT(x,msg) do { if (!(x)) invalid(); } while (0)
+#define JLOG(x) (x)
+bool isTecClaim(TER code) { return code >= 100; }
+struct Rate { U32 value; bool operator==(Rate const&) const = default; };
+@@parityRate@@
+struct MPTAmount {
+    using value_type=I64;
+    I64 v;
+    explicit MPTAmount(I64 n):v(n){}
+    I64 value() const {return v;}
+};
+@@ratio@@
+
+namespace beast {
+constexpr int kZero = 0;
+struct Sink {
+    explicit operator bool() const { return false; }
+    template<class T> Sink const& operator<<(T const&) const { return *this; }
+};
+struct Journal {
+    Sink debug() const {return {};}
+    Sink trace() const {return {};}
+    Sink fatal() const {return {};}
+};
+}
+using beast::Sink;
+struct Registry {
+    Registry const& get() const {return *this;}
+    beast::Journal getJournal(char const*) const {return {};}
+};
+enum Feature { featureMPTokensV2, fixCleanup3_2_0 };
+struct Rules {
+    U32 bits;
+    bool enabled(Feature f) const {return bits & (1U<<f);}
+};
+
+struct Issue { U32 currency,account; };
+struct MPTIssue { U32 seq,issuer; U64 getMptID() const {return (U64(seq)<<32)|issuer;} };
+struct Asset {
+    U32 id;
+    U32 issuer() const {return id==0?0:(id%2?15:5);}
+    template<class F,class G> void visit(F f,G g) const {
+        if (id>=3) g(MPTIssue{id+6,issuer()});
+        else f(Issue{id?id+6:0,issuer()});
+    }
+    bool operator==(Asset const&) const = default;
+};
+std::string to_string(Asset a) {return std::to_string(a.id);}
+struct STAmount {
+    Asset a{};
+    U64 n=0;
+    bool neg=false;
+    Asset const& asset() const {return a;}
+    U32 getIssuer() const {return a.issuer();}
+    bool integral() const {return a.id==0 || a.id>=3;}
+    template<class T> bool holds() const {static_assert(std::is_same_v<T,MPTIssue>);return a.id>=3;}
+    MPTAmount mpt() const {if (neg || a.id<3 || n>INT64_MAX) invalid();return MPTAmount(n);}
+    explicit operator bool() const {return n!=0;}
+    bool operator==(STAmount const&) const = default;
+    bool operator<(int) const {return neg;}
+    bool operator>(int) const {return !neg && n;}
+    bool operator==(int) const {return !n;}
+    U64 getFullText() const {return n;}
+};
+U64 formatAmount(STAmount const& x) {return x.n;}
+int transToken(int t) {return t;}
+struct Amounts { STAmount in,out; bool operator==(Amounts const&) const=default; };
+
+enum Field { sfTakerPays,sfTakerGets,sfDomainID,sfOfferSequence,sfExpiration,
+    sfTickSize,sfTakerPaysCurrency,sfTakerPaysIssuer,sfTakerPaysMPT,sfTakerGetsCurrency,
+    sfTakerGetsIssuer,sfTakerGetsMPT,sfExchangeRate,sfBookDirectory,sfBookNode,sfAdditionalBooks,
+    sfAccount,sfSequence,sfOwnerNode,sfBook };
+struct SeqProxy {
+    U32 n;
+    U32 value() const {return n;}
+    static SeqProxy rawSequence(U32 n) {return {n};}
+};
+struct Tx {
+    U32 flags,seq;
+    STAmount p,g;
+    Opt domain;
+    std::optional<U32> expiry,cancel;
+    bool isFlag(U32 f) const {return flags&f;}
+    SeqProxy getSeqProxy() const {return {seq};}
+    STAmount operator[](Field f) const {return f==sfTakerPays?p:g;}
+    std::optional<U32> operator[](int f) const {
+        if (f==~sfDomainID) return domain;
+        if (f==~sfExpiration) return expiry;
+        if (f==~sfOfferSequence) return cancel;
+        invalid();
+    }
+};
+struct Case {
+    Tx tx;
+    Rules rules;
+    U32 del;
+    Opt pt,gt;
+    U64 q,adjusted,newQ;
+    TER code;
+    Amounts rest;
+    bool open,creator;
+    U32 transfer;
+    I64 balance;
+    Opt owner,primary,secondary;
+    U64 residual;
+    // Actual arguments passed to the arithmetic and crossing helpers.
+    U32 action=0;
+    U64 rounded=0;
+    bool flowed=false;
+    Amounts request{};
+};
+Case z{};
+U64 getRate(STAmount const& out,STAmount const& in) {
+    if (z.flowed) {
+        if (in!=z.rest.out || out!=z.rest.in) invalid();
+        return z.residual;
+    }
+    if (in==z.tx.p && out==z.tx.g) return z.q;
+    return z.newQ;
+}
+struct Quality {
+    @@tick@@
+    U64 value_;
+    Quality(U64 v):value_(v){}
+    Quality(STAmount const& out,STAmount const& in):value_(getRate(out,in)){}
+    Quality round(int digits) const;
+    U64 rate() const { z.action=3; z.rounded=value_; return value_; }
+};
+@@round@@
+STAmount multiply(STAmount const& gets,U64 q,Asset a) {
+    if (gets!=z.tx.g || q!=z.rounded || a!=z.tx.p.a) invalid();
+    z.action=1;
+    return {a,z.adjusted};
+}
+STAmount divide(STAmount const& pays,U64 q,Asset a) {
+    if (pays!=z.tx.p || q!=z.rounded || a!=z.tx.g.a) invalid();
+    z.action=2;
+    return {a,z.adjusted};
+}
+
+struct Book { Asset pays,gets; Opt domain; };
+struct Key {
+    U32 account=0,seq=0;
+    Book book{};
+    U64 quality=0;
+};
+struct Keylet {
+    enum Type { account,owner,offer,book } kind;
+    Key key;
+};
+namespace keylet {
+Keylet account(U32 a) {return {Keylet::account,{a}};}
+Keylet ownerDir(U32 a) {return {Keylet::owner,{a}};}
+Keylet offer(U32 a,SeqProxy s) {return {Keylet::offer,{a,s.value()}};}
+Keylet book(Book const& b) {return {Keylet::book,{0,0,b}};}
+Keylet quality(Keylet k,U64 q) {k.key.quality=q;return k;}
+}
+struct STObject {
+    Key directory{};
+    U64 page=0;
+    static STObject makeInnerObject(Field f) {if (f!=sfBook) invalid(); return {};}
+    void setFieldH256(Field f, Key const& k) {if (f!=sfBookDirectory) invalid(); directory=k;}
+    void setFieldU64(Field f,U64 n) {if (f!=sfBookNode) invalid();page=n;}
+};
+struct STArray {
+    std::vector<STObject> entries;
+    STArray(Field f,int n) {if (f!=sfAdditionalBooks||n!=1) invalid();}
+    void pushBack(STObject const& o) {entries.push_back(o);}
+};
+struct SLE {
+    using Ref=std::shared_ptr<SLE> const&;
+    using pointer=std::shared_ptr<SLE>;
+    Key index{},directory{};
+    Opt tick,domain;
+    U32 account=0,seq=0,flags=0,expiration=0;
+    U64 owner=0,primary=0,exchange=0;
+    STAmount p,g;
+    std::optional<STObject> other;
+    SLE()=default;
+    explicit SLE(Keylet const& k):index(k.key) {}
+    bool isFieldPresent(Field f) const {return f==sfTickSize?tick.has_value():domain.has_value();}
+    std::uint8_t operator[](Field f) const {if (f!=sfTickSize) invalid(); return tick.value();}
+    void setFlag(U32 f){flags|=f;}
+    void setAccountID(Field f,U32 a){if(f!=sfAccount) invalid();account=a;}
+    void setFieldAmount(Field f,STAmount a) { (f==sfTakerPays?p:g)=a; }
+    void setFieldU32(Field f,U32 n) { (f==sfSequence?seq:expiration)=n; }
+    void setFieldU64(Field f,U64 n) {
+        if (f==sfExchangeRate) exchange=n;
+        else if (f==sfBookNode) primary=n;
+        else if (f==sfOwnerNode) owner=n;
+        else invalid();
+    }
+    void setFieldH256(Field f,U64 d) {if (f!=sfDomainID) invalid();domain=d;}
+    void setFieldH256(Field f,Key const& k) {if (f!=sfBookDirectory) invalid();directory=k;}
+    void setFieldH160(Field,U32){}
+    void setFieldH192(Field,U64){}
+    void setFieldArray(Field f,STArray const& a) {
+        if (f!=sfAdditionalBooks || a.entries.size()!=1) invalid();
+        other=a.entries.front();
+    }
+};
+using STLedgerEntry=SLE;
+struct ReadView {
+    NetClock::time_point parentCloseTime() const {return NetClock::time_point{NetClock::duration{100}};}
+    Rules const& rules() const {return z.rules;}
+};
+@@expiry@@
+struct Sandbox:ReadView {
+    SLE::pointer order;
+    U32 additions=0;
+    bool open() const{return z.open;}
+    SLE::pointer read(Keylet const& k) const {
+        auto s=std::make_shared<SLE>();
+        auto id=k.key.account;
+        if (id==z.tx.p.getIssuer()) s->tick=z.pt;
+        else if (id==z.tx.g.getIssuer()) s->tick=z.gt;
+        else invalid();
+        return s;
+    }
+    SLE::pointer peek(Keylet const& k) const {
+        if (k.kind==Keylet::book) return {};
+        if (k.kind==Keylet::offer && k.key.seq!=4) invalid();
+        if (k.key.account!=10) invalid();
+        if (k.kind==Keylet::offer?z.del>=2:z.creator) return std::make_shared<SLE>(k);
+        return {};
+    }
+    bool exists(Keylet const&) const {return false;}
+    Opt dirInsert(Keylet const& k,Keylet const& order,U32 owner) {
+        if (k.kind!=Keylet::owner||k.key.account!=10||order.key.account!=10||
+            order.key.seq!=z.tx.seq||owner!=10) invalid();
+        return z.owner;
+    }
+    template<class F> Opt dirAppend(Keylet const& k,Keylet const& order,F fill) {
+        if (k.kind!=Keylet::book||order.key.account!=10||order.key.seq!=z.tx.seq) invalid();
+        auto row=std::make_shared<SLE>(k);
+        fill(row);
+        if (row->domain!=k.key.book.domain) invalid();
+        return additions++==0?z.primary:z.secondary;
+    }
+    void insert(SLE::pointer const& o) {order=o;}
+};
+struct PaymentSandbox {Sandbox* parent; void apply(Sandbox& s) {if(&s!=parent) invalid();}};
+struct Context {
+    Registry registry;
+    Tx const& tx;
+    Sandbox& sb;
+    Sandbox& view(){return sb;}
+    void addOrderBook(Book const&){}
+};
+TER offerDelete(Sandbox&,SLE::Ref,beast::Journal const&) {return z.del==3?-195:0;}
+Rate transferRate(Sandbox&,STAmount const& a) {
+    if(a!=z.rest.out) invalid();
+    return {z.transfer};
+}
+struct Delta {int ownerCountDelta;};
+XRPAmount accountReserve(Sandbox&,SLE::Ref,beast::Journal const&,Delta d) {
+    if (d.ownerCountDelta!=1) invalid();
+    return 101;
+}
+U32 describeOwnerDir(U32 a){return a;}
+void increaseOwnerCount(Sandbox&,SLE::Ref,Opt,int n,beast::Journal const&) {if(n!=1) invalid();}
+std::pair<TER,Amounts> flowCross(PaymentSandbox&,PaymentSandbox&,Amounts const& in,Opt domain) {
+    if (domain!=z.tx.domain || in.in.a!=z.tx.g.a || in.out.a!=z.tx.p.a) invalid();
+    z.request=in;
+    z.flowed=true;
+    return {z.code,z.rest};
+}
+struct OfferCreate {
+    Context& ctx_;
+    U32 accountID_=10;
+    beast::Journal j_;
+    I64 preFeeBalance_=z.balance;
+    TER applyHybrid(Sandbox&,STLedgerEntry::pointer,Keylet const&,STAmount const&,
+        STAmount const&,U64,std::function<void(SLE::Ref,Opt)> const&);
+    std::pair<TER,bool> applyGuts(Sandbox&,Sandbox&);
+};
+@@apply@@
+
+Opt optional(U64 n) {return n?Opt(n-1):std::nullopt;}
+void execute() {
+    U32 domain,expiration,pk,gk;
+    U64 pt,gt,owner,primary,secondary;
+    U64 p,g,rp,rg;
+    bool np,ng;
+    if (!(std::cin>>z.rules.bits>>z.tx.flags>>domain>>expiration>>z.tx.seq>>z.del
+        >>pk>>gk>>p>>g>>pt>>gt>>z.q>>z.adjusted>>z.newQ>>z.code>>rp>>np>>rg>>ng
+        >>z.open>>z.transfer>>z.creator>>z.balance>>owner>>primary>>secondary>>z.residual)) invalid();
+    z.tx.p={{pk},p}; z.tx.g={{gk},g};
+    if (domain) z.tx.domain=domain;
+    if (expiration) z.tx.expiry=expiration;
+    if (z.del) z.tx.cancel=4;
+    z.pt=optional(pt); z.gt=optional(gt);
+    z.rest.out={{pk},rp,np}; z.rest.in={{gk},rg,ng};
+    z.owner=optional(owner); z.primary=optional(primary); z.secondary=optional(secondary);
+    Sandbox sb,cancel;
+    Context ctx{{},z.tx,sb};
+    OfferCreate create{ctx};
+    auto [code,main]=create.applyGuts(sb,cancel);
+    I64 charge=-2;
+    if (pk>=3&&!np) {
+        auto amt=tryMulRatio(z.rest.out.mpt(),z.transfer,QUALITY_ONE,true);
+        charge=amt?amt->value():-1;
+    }
+    auto o=sb.order;
+    std::cout<<code<<' '<<main<<' '<<bool(o)<<' '<<z.action<<' '<<z.rounded<<' '
+        <<z.flowed<<' '<<z.request.out.n<<' '<<z.request.in.n<<' '<<charge;
+    if (o) {
+        if (o->p.a!=z.tx.p.a||o->g.a!=z.tx.g.a) invalid();
+        auto flags=bool(o->flags&lsfPassive)+2*bool(o->flags&lsfSell)+4*bool(o->flags&lsfHybrid);
+        auto book=[](Key const& k,U64 page) {
+            std::cout<<' '<<k.book.pays.id<<' '<<k.book.gets.id<<' '
+                <<k.book.domain.value_or(0)<<' '<<k.quality<<' '<<page;
+        };
+        std::cout<<' '<<o->account<<' '<<o->seq<<' '<<o->index.account<<' '<<o->index.seq
+            <<' '<<o->p.n<<' '<<o->g.n<<' '<<o->owner<<' '<<o->domain.value_or(0)
+            <<' '<<o->expiration<<' '<<flags;
+        book(o->directory,o->primary);
+        if (o->other) book(o->other->directory,o->other->page);
+    }
+    std::cout<<'\n';
+}
+}
+int main(){
+    unsigned group;
+    while (std::cin>>group) {
+        xrpl::z={};
+        xrpl::execute();
+    }
+}

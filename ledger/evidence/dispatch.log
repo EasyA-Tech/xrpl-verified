@@ -1,0 +1,63 @@
+{
+  "cases": 16266,
+  "cases_sha256": "da5d2b81dd11aa1dd2392d20a2e34c31751a7f791a3a1fd532735317a3e150e6",
+  "control_disagreements": {
+    "amm_source": 16266,
+    "default": 16266,
+    "domain": 3978,
+    "error": 810,
+    "explicit_source": 10944,
+    "exponent": 9120,
+    "implicit_issuer": 768,
+    "implicit_mpt": 768,
+    "limit": 3168,
+    "multi": 4080,
+    "owner": 16266,
+    "partial": 15456,
+    "publish": 10920,
+    "removals": 4176,
+    "send_asset": 11484,
+    "sign": 288
+  },
+  "events": {
+    "applied": 10920,
+    "empty": 2640,
+    "failed_construction": 810,
+    "implicit_source": 2199,
+    "multi": 8736,
+    "negative_input": 360,
+    "negative_output": 360,
+    "published_keys": 7992,
+    "published_removals": 4176,
+    "single": 4080,
+    "with_paths": 4284,
+    "with_send_max": 14067
+  },
+  "groups": {
+    "assets": 10560,
+    "construction": 810,
+    "paths": 3456,
+    "publication": 1440
+  },
+  "pairs": {
+    "00": 1248,
+    "01": 1152,
+    "02": 1152,
+    "10": 1152,
+    "11": 2784,
+    "12": 2016,
+    "20": 1152,
+    "21": 2016,
+    "22": 2784
+  },
+  "results_sha256": "8506dc69e9ec4026583fe47a4b426e318ddf8be3d5061d24ebcad35816cdc7a9",
+  "status": {
+    "-290": 270,
+    "-291": 270,
+    "-395": 360,
+    "0": 10920,
+    "101": 3816,
+    "128": 360,
+    "133": 270
+  }
+}

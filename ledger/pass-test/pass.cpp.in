@@ -1,0 +1,238 @@
+// Integral pass harness. The extracted code receives prepared callbacks.
+// No ledger reads, writes, credentials, or external connections.
+#include <algorithm>
+#include <compare>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <numeric>
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace boost::container {
+template<class T> using flat_set=std::set<T>;
+// Preserve ascending order, duplicates and invalidation on erase.
+template<class T> struct flat_multiset {
+    std::vector<T> data;
+    using const_iterator=typename std::vector<T>::const_iterator;
+    void reserve(std::size_t n){data.reserve(n);}
+    bool empty() const{return data.empty();}
+    void clear(){data.clear();}
+    auto begin() const{return data.begin();}
+    auto end() const{return data.end();}
+    void erase(const_iterator p){data.erase(p);}
+    const_iterator insert(T x){
+        return data.insert(std::upper_bound(begin(),end(),x),x);
+    }
+};
+}
+namespace boost::multiprecision {using int128_t=__int128;}
+namespace xrpl {
+using U32=std::uint32_t;
+using UInt256=std::uint64_t;
+using I64=std::int64_t;
+using TER=int;
+@@ter@@
+@@one@@
+#define JLOG(x) (x)
+#define XRPL_ASSERT(x,msg) do{if(!(x))std::abort();}while(false)
+#define UNREACHABLE(msg) std::abort()
+[[noreturn]] void invalid(){std::abort();}
+struct FlowException {TER code;};
+template<class E> [[noreturn]] void Throw(TER code,char const* =nullptr){throw E{code};}
+template<class E> [[noreturn]] void Throw(char const* msg){throw E(msg);}
+namespace beast {
+using Zero=int;
+constexpr Zero kZero=0;
+struct Journal {
+    Journal trace() const{return {};}
+    Journal error() const{return {};}
+    Journal warn() const{return {};}
+    template<class T> Journal operator<<(T const&) const{return {};}
+};
+}
+enum Feature {featureMPTokensV2,fixCleanup3_5_0};
+struct Rules {U32 bits;bool enabled(Feature f)const{return bits&(1u<<f);}};
+struct PaymentSandbox {Rules flags;Rules rules()const{return flags;}};
+struct ApplyView {};
+enum class StrandDirection {Forward,Reverse};
+enum class DebtDirection {Issues,Redeems};
+struct Step {
+    DebtDirection debtDirection(PaymentSandbox&,StrandDirection)const{return DebtDirection::Redeems;}
+};
+template<bool Token>struct Units {
+    using value_type=I64;
+    I64 x;
+    Units(I64 n=0):x(n){if(n<0)invalid();}
+    I64 value()const{return x;}
+    I64 drops()const{return x;}
+    int signum()const{return x>0;}
+    Units operator-(Units y)const{return Units(x-y.x);}
+    auto operator<=>(Units const&)const=default;
+};
+using XRPAmount=Units<false>;
+using MPTAmount=Units<true>;
+using EitherAmount=std::variant<XRPAmount,MPTAmount>;
+template<bool T>std::string to_string(Units<T> a){return std::to_string(a.x);}
+@@amounts@@
+@@ratio@@
+@@add@@
+@@step@@
+@@limits@@
+using Keys=boost::container::flat_set<UInt256>;
+void setUnion(Keys& a,Keys const& b){a.insert(b.begin(),b.end());}
+
+struct Item {
+    UInt256 key;
+    I64 x,y,sx,sy,gives;
+    U32 ri,ro;
+    bool limited,fully;
+};
+struct Use {
+    UInt256 key;
+    I64 x,y,sx,sy,gives;
+};
+struct Trace {
+    std::vector<Item> items;
+    std::vector<Use> taken;
+    std::vector<UInt256> skipped;
+    bool more=true;
+    U32 count=0;
+};
+Trace trace;
+
+I64 scale(I64 units,I64 numerator,I64 denominator,bool up){
+    if(denominator<=0)invalid();
+    __int128 result=(__int128(units)*numerator+(up?denominator-1:0))/denominator;
+    if(result>INT64_MAX)throw std::overflow_error("offer scaling");
+    return I64(result);
+}
+template<class I,class O>struct Candidate {
+    Item item;
+    bool used=false;
+    bool fullyConsumed()const{
+        if(!used)invalid();
+        return item.fully;
+    }
+    TAmounts<I,O> limitIn(TAmounts<I,O> const& a,I n,bool up)const{
+        return {n,O(scale(a.out.x,n.x,a.in.x,up))};
+    }
+    TAmounts<I,O> limitOut(TAmounts<I,O> const& a,O n,bool up)const{
+        return {I(scale(a.in.x,n.x,a.out.x,up)),n};
+    }
+};
+
+template<class TIn,class TOut,class TDerived>struct BookStep {
+    using Pair=TAmounts<TIn,TOut>;
+    @@counter@@
+    std::optional<Pair> cache_;
+    Step const* prevStep_=nullptr;
+    beast::Journal j_;
+    bool inactive_=false;
+    U32 offersUsed_=0;
+    @@decl@@
+    std::pair<bool,EitherAmount> validFwd(PaymentSandbox&,ApplyView&,EitherAmount const&);
+    void consumeOffer(PaymentSandbox&,Candidate<TIn,TOut>& offer,Pair const& a,Pair const& b,
+                      TOut const& gives)const{
+        if(offer.used)invalid();
+        trace.taken.push_back({offer.item.key,a.in.x,a.out.x,b.in.x,b.out.x,gives.x});
+        offer.used=true;
+    }
+    template<class Callback>
+    std::pair<Keys,U32> forEachOffer(PaymentSandbox& sb,ApplyView&,DebtDirection,Callback cb){
+        Keys ids;
+        for(auto const& item:trace.items){
+            Candidate<TIn,TOut> offer{item};
+            try{
+                trace.more=cb(offer,Pair(TIn(item.x),TOut(item.y)),Pair(TIn(item.sx),TOut(item.sy)),
+                              TOut(item.gives),item.ri,item.ro,item.limited);
+            }catch(std::overflow_error const&){
+                if(offer.used)invalid();
+                if(!sb.rules().enabled(featureMPTokensV2)){trace.more=false;throw;}
+                trace.skipped.push_back(item.key);
+                if(item.key)ids.insert(item.key);
+            }catch(FlowException const&){
+                trace.more=false;
+                throw;
+            }
+            if(!trace.more)break;
+        }
+        return {ids,trace.count};
+    }
+};
+@@consume@@
+@@passes@@
+template<class I,class O>
+void execute(U32 mode,U32 bits,I64 target,bool present,I64 pay,I64 amount,bool inactive){
+    PaymentSandbox sb{{bits}};
+    ApplyView af;
+    Keys ids;
+    BookStep<I,O,void> step;
+    step.inactive_=inactive;
+    if(present)step.cache_.emplace(I(pay),O(amount));
+    I64 x=0,y=0;
+    int status=0;
+    try{
+        if(mode==2){
+            auto [ok,out]=step.validFwd(sb,af,EitherAmount{I(target)});
+            x=ok;y=std::get<O>(out).x;
+        }else{
+            if(mode==1&&!present)invalid();
+            auto pair=mode?step.fwdImp(sb,af,ids,I(target)):step.revImp(sb,af,ids,O(target));
+            x=pair.first.x;y=pair.second.x;
+            Keys removed;
+            for(auto id:trace.skipped)if(id)removed.insert(id);
+            if(ids!=removed)invalid();
+        }
+    }catch(std::overflow_error const&){
+        status=1;
+    }catch(FlowException const& ex){
+        if(ex.code!=tecPATH_DRY)invalid();
+        status=2;
+    }
+    auto const& cache=step.cache_;
+    std::cout<<mode<<' '<<status<<' '<<x<<' '<<y<<' '<<bool(cache)<<' '
+             <<(cache?cache->in.x:0)<<' '<<(cache?cache->out.x:0)
+             <<' '<<step.offersUsed_<<' '<<step.inactive_<<' '<<trace.more<<' '<<trace.skipped.size();
+    for(auto key:trace.skipped)std::cout<<' '<<key;
+    std::cout<<' '<<trace.taken.size();
+    for(auto const& call:trace.taken){
+        std::cout<<' '<<call.key<<' '<<call.x<<' '<<call.y<<' '<<call.sx<<' '<<call.sy<<' '<<call.gives;
+    }
+    std::cout<<'\n';
+}
+void one(){
+    U32 mode,ik,ok,bits,n;
+    I64 target,pay,amount;
+    bool present,inactive;
+    if(!(std::cin>>mode>>ik>>ok>>bits>>target>>present>>pay>>amount>>inactive>>trace.count>>n)
+       ||mode>2||bits>3||ik>1||ok>1||n>1000||trace.count>1000)invalid();
+    for(U32 i=0;i<n;++i){
+        Item a{};
+        if(!(std::cin>>a.key>>a.x>>a.y>>a.sx>>a.sy>>a.gives>>a.ri>>a.ro>>a.limited>>a.fully)
+           ||a.x<=0||a.y<=0||!a.ri||!a.ro)invalid();
+        trace.items.push_back(a);
+    }
+    auto dispatch=[&]<class I,class O>(){execute<I,O>(mode,bits,target,present,pay,amount,inactive);};
+    if(!ik&&ok)dispatch.template operator()<XRPAmount,MPTAmount>();
+    else if(ik&&!ok)dispatch.template operator()<MPTAmount,XRPAmount>();
+    else if(ik&&ok)dispatch.template operator()<MPTAmount,MPTAmount>();
+    else invalid();
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
+    unsigned group;
+    while(std::cin>>group){xrpl::trace={};xrpl::one();}
+    if(!std::cin.eof())return 1;
+}
+

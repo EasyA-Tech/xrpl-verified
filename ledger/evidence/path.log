@@ -1,0 +1,63 @@
+{
+  "all": {
+    "-274": 96,
+    "-290": 189,
+    "-291": 435,
+    "-94": 190,
+    "-96": 218,
+    "0": 479,
+    "133": 121
+  },
+  "cases": 14664,
+  "cases_sha256": "518af1d80ef443c3c7b0898cbd4a95787f0fb5d1e55f4e8ed0f8dbdc37e1153b",
+  "control_disagreements": {
+    "adjacent": 515,
+    "consistency": 514,
+    "conversion": 110,
+    "default_error": 205,
+    "destination": 4230,
+    "duplicate": 227,
+    "final_xrp": 1095,
+    "hard_failure": 243,
+    "initial_xrp": 1027,
+    "issuer": 3134,
+    "last_failure": 309,
+    "leading": 3512,
+    "mpt_before": 55,
+    "mpt_match": 66,
+    "native_pair": 316,
+    "reserved": 168,
+    "reversed": 3117
+  },
+  "events": {
+    "book": 8292,
+    "direct": 5618,
+    "exceptions": 0,
+    "mpt": 2493,
+    "multi_step": 4238,
+    "strands": 4265,
+    "xrp": 2170
+  },
+  "groups": {
+    "collection": 1728,
+    "elements": 1944,
+    "endpoints": 3960,
+    "factories": 480,
+    "neighbors": 2352,
+    "offers": 1512,
+    "steps": 2688
+  },
+  "one": {
+    "-290": 50,
+    "-291": 6408,
+    "-94": 69,
+    "-96": 64,
+    "0": 3571,
+    "133": 86
+  },
+  "results_sha256": "c6bd2e3e85f330c1b9a5eea466fc167239221d7c6f09720f6954801bd540a2e6",
+  "steps": {
+    "-291": 420,
+    "0": 2268
+  }
+}

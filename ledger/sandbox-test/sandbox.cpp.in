@@ -1,0 +1,184 @@
+// Signed integral amounts, with caller-supplied original balances.
+#include <algorithm>
+#include <compare>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <map>
+#include <memory>
+#include <optional>
+#include <tuple>
+#include <utility>
+#include <variant>
+#include <vector>
+namespace xrpl {
+#define XRPL_ASSERT(b,msg) do{if(!(b))std::abort();}while(false)
+#define UNREACHABLE(msg) std::abort()
+using I=std::int64_t;
+using N=std::uint64_t;
+using AccountID=N;
+using Currency=N;
+namespace beast {constexpr I kZero=0;}
+bool isXRP(AccountID a){return !a;}
+struct Issue {Currency currency;AccountID account;};
+struct MPTID {N sequence,issuer;auto operator<=>(MPTID const&)const=default;};
+struct MPTIssue {
+    MPTID id;
+    auto const& getMptID()const{return id;}
+    auto const& getIssuer()const{return id.issuer;}
+    operator MPTID()const{return id;}
+};
+struct MPTAmount {I n;I value()const{return n;}};
+struct STAmount {
+    std::variant<Issue,MPTIssue> asset;
+    I n=0;
+    STAmount()=default;
+    STAmount(Issue a,I v=0):asset(a),n(v){}
+    STAmount(MPTIssue a,I v=0):asset(a),n(v){}
+    bool negative()const{return n<0;}
+    template<class T>bool holds()const{return std::holds_alternative<T>(asset);}
+    template<class T>T& get(){return std::get<T>(asset);}
+    template<class T>T const& get()const{return std::get<T>(asset);}
+    AccountID const& getIssuer()const{
+        return holds<Issue>()?get<Issue>().account:get<MPTIssue>().getIssuer();
+    }
+    MPTAmount mpt()const{return {n};}
+    void clear(){n=0;}
+    STAmount zeroed()const{auto v=*this;v.clear();return v;}
+    STAmount operator-()const{auto v=*this;v.n=-n;return v;}
+    STAmount& operator+=(STAmount const& v){n+=v.n;return *this;}
+    STAmount operator-(STAmount const& v)const{auto x=*this;x.n-=v.n;return x;}
+    bool operator<(STAmount const& v)const{return n<v.n;}
+    bool operator<(I v)const{return n<v;}
+};
+@@owner@@
+using XRPAmount=I;
+using ApplyFlags=unsigned;
+struct ReadView {};
+struct RawView {};
+struct ApplyView:ReadView {ApplyFlags flags()const{return 0;}};
+namespace detail {
+struct Items {
+    template<class T>void apply(T&){}
+    I dropsDestroyed()const{return 0;}
+};
+struct ApplyViewBase:ApplyView {
+    Items items_;
+    ApplyViewBase(ReadView const*,ApplyFlags){}
+    virtual STAmount balanceHookIOU(AccountID const&,AccountID const&,STAmount const&)const=0;
+    virtual STAmount balanceHookMPT(AccountID const&,MPTIssue const&,I)const=0;
+    virtual STAmount balanceHookSelfIssueMPT(MPTIssue const&,I)const=0;
+    virtual void creditHookIOU(AccountID const&,AccountID const&,STAmount const&,STAmount const&)=0;
+    virtual void creditHookMPT(AccountID const&,AccountID const&,STAmount const&,N,I)=0;
+    virtual void issuerSelfDebitHookMPT(MPTIssue const&,N,I)=0;
+    virtual void adjustOwnerCountHook(AccountID const&,OwnerCounts const&,OwnerCounts const&)=0;
+    virtual OwnerCounts ownerCountHook(AccountID const&,OwnerCounts const&)const=0;
+};
+}
+@@header@@
+@@sandbox@@
+
+template<class T>void emit(T n){std::cout<<' '<<n;}
+void counts(OwnerCounts const& q){emit(q.owner);emit(q.sponsored);emit(q.sponsoring);}
+OwnerCounts getCounts(){
+    OwnerCounts c;
+    if(!(std::cin>>c.owner>>c.sponsored>>c.sponsoring))std::abort();
+    return c;
+}
+using Raw=detail::DeferredCredits;
+struct Query {
+    N a,b,c;
+    MPTIssue issue;
+    I balance,tokens;
+    OwnerCounts current;
+};
+void event(PaymentSandbox& s,Raw& tab){
+    N op,a,b,c,m,h;
+    I original;
+    MPTIssue t;
+    if(!(std::cin>>op))std::abort();
+    auto readIssue=[&]{std::cin>>t.id.sequence>>t.id.issuer;};
+    if(op==0){
+        std::cin>>a>>b>>c>>m>>original;
+        STAmount x(Issue{c,b},I(m)),y(Issue{c,b},original);
+        s.creditHookIOU(a,b,x,y);
+        tab.creditIOU(a,b,x,y);
+    }else if(op==1){
+        std::cin>>a>>b;
+        readIssue();
+        std::cin>>m>>h>>original;
+        STAmount x(t,I(m));
+        s.creditHookMPT(a,b,x,h,original);
+        tab.creditMPT(a,b,x,h,original);
+    }else if(op==2){
+        readIssue();
+        std::cin>>m>>original;
+        s.issuerSelfDebitHookMPT(t,m,original);
+        tab.issuerSelfDebitMPT(t,m,original);
+    }else if(op==3){
+        std::cin>>a;
+        auto old=getCounts(),next=getCounts();
+        s.adjustOwnerCountHook(a,old,next);
+        tab.ownerCount(a,old,next);
+    }else std::abort();
+    if(!std::cin)std::abort();
+}
+void sample(Query const& q,PaymentSandbox const& s,Raw const& tab){
+    auto [a,b,c,t,x,y,current]=q;
+    auto line=[&](N from,N to,I now){
+        auto z=s.balanceHookIOU(from,to,STAmount(Issue{c,to},now));
+        if(z.getIssuer()!=to)std::abort();
+        emit(z.n);
+    };
+    line(a,b,x);line(b,a,-x);
+    for(auto k:{a,b,t.getIssuer()})emit(s.balanceHookMPT(k,t,y).n);
+    emit(s.balanceHookSelfIssueMPT(t,y).n);
+    counts(s.ownerCountHook(a,current));counts(s.ownerCountHook(b,current));
+    auto i=tab.adjustmentsIOU(a,b,c);
+    emit(bool(i));
+    if(i){emit(i->debits.n);emit(i->credits.n);emit(i->origBalance.n);}
+    auto j=tab.adjustmentsMPT(t);
+    emit(bool(j));
+    if(j){
+        emit(j->credit);emit(j->selfDebit);emit(j->origBalance);
+        for(auto k:{a,b}){
+            auto it=j->holders.find(k);
+            emit(it!=j->holders.end());
+            if(it!=j->holders.end()){emit(it->second.debit);emit(it->second.origBalance);}
+        }
+    }
+    auto own=tab.ownerCount(a);
+    emit(bool(own));if(own)counts(*own);
+}
+void row(N depth){
+    Query q;
+    if(!depth||!(std::cin>>q.a>>q.b>>q.c>>q.issue.id.sequence>>q.issue.id.issuer
+        >>q.balance>>q.tokens))std::abort();
+    q.current=getCounts();
+    ReadView root;
+    std::vector<std::unique_ptr<PaymentSandbox>> stack(depth);
+    std::vector<Raw> tabs(depth);
+    stack.back()=std::make_unique<PaymentSandbox>(&root,0);
+    for(N k=depth-1;k>0;--k)stack[k-1]=std::make_unique<PaymentSandbox>(stack[k].get());
+    for(N k=0;k<depth;++k){
+        N count;if(!(std::cin>>count))std::abort();
+        for(N i=0;i<count;++i)event(*stack[k],tabs[k]);
+    }
+    std::cout<<depth;
+    for(N k=0;k<depth;++k){
+        if(k){
+            stack[k-1]->apply(*stack[k]);
+            tabs[k-1].apply(tabs[k]);
+        }
+        sample(q,*stack[k],tabs[k]);
+    }
+    std::cout<<'\n';
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);std::cin.tie(nullptr);
+    unsigned group,depth;
+    while(std::cin>>group>>depth)xrpl::row(depth);
+    if(!std::cin.eof())return 1;
+}

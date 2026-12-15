@@ -1,0 +1,188 @@
+// Direct step admission on typed reads of two accounts and the adjacent lines.
+#include <algorithm>
+#include <array>
+#include <compare>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
+namespace boost::container {template<class T>using flat_set=std::set<T>;}
+namespace xrpl {
+using N=std::uint64_t;
+using U32=std::uint32_t;
+using TER=int;
+using AccountID=N;
+using Currency=N;
+using UInt256=N;
+using Opt=std::optional<N>;
+using std::to_string;
+@@ter@@
+@@mode@@
+@@ledger@@
+#define JLOG(x) (x)
+#define XRPL_ASSERT(x,msg) do{if(!(x))std::abort();}while(false)
+#define UNREACHABLE(msg) ((void)0)
+[[noreturn]] void invalid(){std::abort();}
+namespace beast {
+constexpr std::int64_t kZero=0;
+struct Journal {
+    int sink=0;
+    static int getNullSink(){return 0;}
+    Journal trace()const{return {};}
+    Journal info()const{return {};}
+    Journal debug()const{return {};}
+    Journal error()const{return {};}
+    Journal fatal()const{return {};}
+    Journal warn()const{return {};}
+    template<class T>Journal operator<<(T const&)const{return {};}
+};
+}
+
+using I=std::int64_t;
+using IOUAmount=I;
+struct Issue {
+    Currency currency;
+    AccountID account;
+    auto operator<=>(Issue const&)const=default;
+};
+struct Asset {Issue i; template<class T>T get()const{return i;}};
+struct Book {Asset out;};
+enum Field {sfAMMID,sfAsset,sfAsset2,sfBalance};
+enum Feature {fixCleanup3_5_0,fixFrozenLPTokenTransfer};
+struct SLE {
+    using ConstRef=SLE const*;
+    U32 flags=0;
+    bool amm=false;
+    I balance=0;
+    bool isFlag(U32 f)const{return flags&f;}
+    bool isFieldPresent(Field f)const{return f==sfAMMID&&amm;}
+    I operator[](Field f)const{return f==sfBalance?balance:I(f)+10;}
+};
+struct Key {int type; N a,b;};
+namespace keylet {
+Key account(N id){return {0,id,0};}
+Key trustLine(N a,N b,N c){if(c!=19)invalid();return {1,a,b};}
+Key amm(I){return {2,0,0};}
+}
+bool bit(N z,N i){return z&(N(1)<<i);}
+struct ReadView {
+    N src,dst,mask,freeze,auth;
+    I owed,limit;
+    SLE a,b,in,out,pool;
+    SLE::ConstRef read(Key k)const{
+        if(k.type==0){
+            if(k.a==src)return bit(mask,1)?&a:nullptr;
+            if(k.a==dst)return bit(mask,2)?&b:nullptr;
+        }else if(k.type==1){
+            if(k.a==src&&k.b==dst)return bit(mask,3)?&out:nullptr;
+            if(k.b==src)return bit(mask,4)?&in:nullptr;
+        }else return bit(freeze,7)?&pool:nullptr;
+        invalid();
+    }
+    ReadView const& rules()const{return *this;}
+    bool enabled(Feature f)const{return f==fixCleanup3_5_0?bit(mask,7):bit(freeze,5);}
+};
+bool isLPTokenFrozen(ReadView const& v,N id,I,I){
+    if(id!=v.src)invalid();
+    return bit(v.freeze,8);
+}
+TER canTransferLPToken(ReadView const& v,N a,N b,N issuer){
+    if(a!=v.src||b!=v.dst||issuer!=v.dst)invalid();
+    return bit(v.mask,9)?145:0;
+}
+TER checkLPTokenAuthorization(ReadView const& v,N holder,Issue i){
+    if(i==Issue{19,v.src}&&holder==v.dst)return bit(v.auth,0)?134:0;
+    if(i==Issue{19,v.dst}&&holder==v.src)return bit(v.auth,1)?135:0;
+    invalid();
+}
+I creditBalance(ReadView const& v,N dst,N src,N currency){
+    if(dst!=v.dst||src!=v.src||currency!=19)invalid();
+    return v.owed;
+}
+I creditLimit(ReadView const& v,N dst,N src,N currency){
+    if(dst!=v.dst||src!=v.src||currency!=19)invalid();
+    return v.limit;
+}
+@@helpers@@
+struct Step {
+    virtual ~Step()=default;
+    virtual Opt directStepSrcAcct()const{return {};}
+    virtual std::optional<std::pair<AccountID,AccountID>> directStepAccts()const{return {};}
+    virtual std::optional<Book> bookStepBook()const{return {};}
+    virtual bool equal(Step const&)const{return false;}
+    virtual std::string logString()const{return {};}
+};
+struct Prev:Step {
+    N tag,src;
+    Opt directStepSrcAcct()const override{
+        if(tag==2)return 5;
+        if(tag==3)return 40;
+        if(tag==4)return 7;
+        return {};
+    }
+    std::optional<Book> bookStepBook()const override{
+        if(tag<5)return {};
+        return Book{Asset{Issue{tag==7?20u:19u,tag==6?41:src}}};
+    }
+};
+struct StrandContext {
+    ReadView const& view;
+    beast::Journal j;
+    Step const* prevStep;
+    bool isFirst,isLast;
+    OfferCrossing offerCrossing;
+    mutable std::array<std::set<Issue>,2> seenDirectAssets;
+    std::set<Issue> seenBookOuts;
+    N strandSize=1;
+};
+template<class I,class O,class D>struct StepImp:Step {};
+@@end@@
+
+U32 flag(N mask,N index,U32 value){return bit(mask,index)?value:0;}
+template<class T>void emit(T v){std::cout<<' '<<v;}
+void row(N mode){
+    ReadView v{};
+    Prev p;
+    N l;
+    if(!(std::cin>>v.src>>v.dst>>p.tag>>v.mask>>v.freeze>>l>>v.auth>>v.owed>>v.limit))invalid();
+    p.src=v.src;
+    N m=v.mask,z=v.freeze;
+    v.a.flags=flag(m,5,lsfRequireAuth);v.a.amm=bit(m,8);
+    v.b.flags=flag(z,0,lsfGlobalFreeze);v.b.amm=bit(z,6);
+    v.in.flags=flag(l,4,lsfLowNoRipple)|flag(l,5,lsfHighNoRipple);
+    v.out.flags=flag(l,0,lsfLowAuth)|flag(l,1,lsfHighAuth)
+        |flag(l,2,lsfLowNoRipple)|flag(l,3,lsfHighNoRipple)
+        |flag(z,1,lsfHighFreeze)|flag(z,2,lsfLowFreeze)
+        |flag(z,3,lsfHighDeepFreeze)|flag(z,4,lsfLowDeepFreeze);
+    v.out.balance=bit(m,6)?0:1;
+    Issue a{19,v.src},b{19,v.dst};
+    StrandContext c{v,{},p.tag?&p:nullptr,p.tag==0,bit(m,0),OfferCrossing(mode),{},{}};
+    if(bit(m,10))c.seenDirectAssets[0].insert(a);
+    if(bit(m,11))c.seenDirectAssets[1].insert(b);
+    if(bit(m,12))c.seenBookOuts.insert(a);
+    auto [code,s]=makeDirectStepI(c,v.src,v.dst,19);
+    std::cout<<mode;emit(code);emit(bool(s));
+    emit(c.seenDirectAssets[0].count(a));emit(c.seenDirectAssets[1].count(b));
+    emit(p.directStepSrcAcct()?checkNoRipple(v,*p.directStepSrcAcct(),v.src,v.dst,19,{}):0);
+    if(s){
+        emit(test::directStepEqual(*s,v.src,v.dst,19));
+        auto [first,last]=s->directStepAccts().value();
+        emit(first);emit(last);
+    }
+    std::cout<<'\n';
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);std::cin.tie(nullptr);
+    unsigned group,mode;
+    while(std::cin>>group>>mode)xrpl::row(mode);
+    if(!std::cin.eof())return 1;
+}

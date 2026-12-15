@@ -1,0 +1,311 @@
+// Offline OracleSet/OracleDelete adapter. Markers receive hash-checked release sections.
+#include <chrono>
+#include <compare>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace xrpl {
+using TER = int;
+using NotTEC = int;
+using AccountID = std::uint32_t;
+using Currency = std::uint64_t;
+using Page = std::uint64_t;
+using Amount = std::int64_t;
+namespace date = std::chrono;
+@@ter@@
+@@epoch@@
+@@limits@@
+static_assert(sizeof(std::size_t) >= 8);
+[[noreturn]] void invalid() { throw std::logic_error("unexpected adapter operation"); }
+
+struct Sink { Sink& operator<<(char const*) { return *this; } };
+namespace beast {
+struct Journal { Sink debug() const { return {}; } Sink fatal() const { return {}; } };
+}
+#define JLOG(x) (x)
+#define XRPL_ASSERT(x, msg) do { if (!(x)) invalid(); } while (0)
+
+struct Key { unsigned kind; AccountID who; std::uint32_t doc;
+             bool operator==(Key const&) const = default; };
+namespace keylet {
+Key account(AccountID a) { return {1,a,0}; }
+Key ownerDir(AccountID a) { return {2,a,0}; }
+Key oracle(AccountID a, std::uint32_t doc) { return {3,a,doc}; }
+}
+AccountID describeOwnerDir(AccountID a) { return a; }
+
+struct Base {} constexpr sfBaseAsset{};
+struct Quote {} constexpr sfQuoteAsset{};
+struct Scale {} constexpr sfScale{};
+struct Price {} constexpr sfAssetPrice{};
+struct PriceData {} constexpr sfPriceData{};
+struct Series {} constexpr sfPriceDataSeries{};
+struct Account {} constexpr sfAccount{};
+struct Owner {} constexpr sfOwner{};
+struct Node {} constexpr sfOwnerNode{};
+struct Balance {} constexpr sfBalance{};
+struct Time {} constexpr sfLastUpdateTime{};
+struct Document {} constexpr sfOracleDocumentID{};
+enum Bytes { sfProvider, sfURI, sfAssetClass };
+struct MaybeScale {};
+MaybeScale operator~(Scale) { return {}; }
+struct MaybeBytes { Bytes field; };
+MaybeBytes operator~(Bytes f) { return {f}; }
+
+struct SOTemplate {};
+struct InnerObjectFormats {
+    static InnerObjectFormats getInstance() { return {}; }
+    SOTemplate const* findSOTemplateBySField(PriceData) {
+        static SOTemplate elements;
+        return &elements;
+    }
+};
+struct Token {
+    Currency n = 0;
+    Currency currency() const { return n; }
+    bool operator==(Token const&) const = default;
+};
+struct STObject {
+    Token base, quote;
+    std::optional<std::uint64_t> price;
+    std::optional<std::uint8_t> scale;
+
+    explicit STObject(PriceData) {}
+    void set(SOTemplate const&) { *this = STObject(sfPriceData); }
+    Token getFieldCurrency(Base) const { return base; }
+    Token getFieldCurrency(Quote) const { return quote; }
+    void setFieldCurrency(Base, Token b) { base = b; }
+    void setFieldCurrency(Quote, Token q) { quote = q; }
+    Token operator[](Base) const { return base; }
+    Token operator[](Quote) const { return quote; }
+    std::optional<std::uint8_t> operator[](MaybeScale) const { return scale; }
+    bool isFieldPresent(Scale) const { return scale.has_value(); }
+    bool isFieldPresent(Price) const { return price.has_value(); }
+    std::uint64_t getFieldU64(Price) const { return price.value(); }
+    std::uint8_t getFieldU8(Scale) const { return scale.value(); }
+    void setFieldU64(Price, std::uint64_t p) { price = p; }
+    void setFieldU8(Scale, std::uint8_t s) { scale = s; }
+};
+struct STArray : std::vector<STObject> {
+    void pushBack(STObject const& e) { push_back(e); }
+};
+struct Fields {
+    AccountID who = 0;
+    std::optional<std::string> bytes[3];
+    std::uint32_t time = 0;
+    STArray data;
+    std::uint32_t operator[](Time) const { return time; }
+    std::optional<std::string> operator[](MaybeBytes f) const { return bytes[f.field]; }
+    std::string const& operator[](Bytes f) const { return bytes[f].value(); }
+    bool isFieldPresent(Bytes f) const { return bytes[f].has_value(); }
+    STArray const& getFieldArray(Series) const { return data; }
+};
+struct Tx : Fields {
+    std::uint32_t doc = 0;
+    using Fields::operator[];
+    AccountID getAccountID(Account) const { return who; }
+    AccountID operator[](Account) const { return who; }
+    std::uint32_t operator[](Document) const { return doc; }
+};
+struct SLE : Fields {
+    using Ref = std::shared_ptr<SLE>;
+    using ConstRef = std::shared_ptr<SLE const>;
+    Key id;
+    Page page = 0;
+    std::optional<std::uint32_t> doc;
+    int owners = 4;
+    Amount balance = 0;
+    explicit SLE(Key k) : id(k) {}
+    Key key() const { return id; }
+    using Fields::operator[];
+    using Fields::isFieldPresent;
+    AccountID getAccountID(Owner) const { return who; }
+    void setAccountID(Owner, AccountID a) { who = a; }
+    void setFieldArray(Series, STArray const& s) { data = s; }
+    void setFieldVL(Bytes f, std::string const& v) { bytes[f] = v; }
+    void setFieldU32(Time, std::uint32_t t) { time = t; }
+    bool isFieldPresent(Document) const { return doc.has_value(); }
+    std::optional<std::uint32_t>& operator[](Document) { return doc; }
+    Page& operator[](Node) { return page; }
+    Amount getFieldAmount(Balance) const { return balance; }
+};
+@@reserve@@
+
+enum Fix { fixIncludeKeyletFields, fixPriceOracleOrder };
+struct Rules {
+    bool key, order;
+    bool enabled(Fix f) const { return f == fixIncludeKeyletFields ? key : order; }
+};
+struct ApplyView {
+    SLE::Ref account, row;
+    Rules fixes;
+    std::uint32_t close;
+    std::optional<Page> page;
+    bool remove;
+    mutable std::optional<int> requested;
+    struct Header { std::chrono::sys_seconds closeTime; };
+    Header header() const { return {std::chrono::sys_seconds{std::chrono::seconds(close)}}; }
+    Rules rules() const { return fixes; }
+    SLE::Ref peek(Key k) const {
+        if (account && account->id == k) return account;
+        if (row && row->id == k) return row;
+        return nullptr;
+    }
+    SLE::ConstRef read(Key k) const { return peek(k); }
+    bool exists(Key k) const { return peek(k) != nullptr; }
+    std::optional<Page> dirInsert(Key dir, Key k, AccountID a) {
+        if (dir != keylet::ownerDir(a) || k.who != a || row) invalid();
+        return page;
+    }
+    bool dirRemove(Key dir, Page p, Key k, bool keep) {
+        if (dir != keylet::ownerDir(k.who) || peek(k) != row || !row ||
+            p != row->page || !keep) invalid();
+        return remove;
+    }
+    void insert(SLE::Ref s) { if (row || s->page != page.value()) invalid(); row = s; }
+    void update(SLE::Ref s) { if (s != row) invalid(); }
+    void erase(SLE::Ref s) { update(s); row.reset(); }
+};
+
+struct Delta { std::int32_t ownerCountDelta; };
+Amount accountReserve(ApplyView const& v, SLE::ConstRef account, beast::Journal, Delta d) {
+    if (!account || account != v.account || v.requested) invalid();
+    v.requested = d.ownerCountDelta;
+    return 100 + 10 * (account->owners + d.ownerCountDelta);
+}
+void increaseOwnerCount(ApplyView& v, SLE::Ref a, SLE::Ref s, unsigned n, beast::Journal) {
+    if (!a || a != v.account || s || n > 2) invalid();
+    a->owners += static_cast<int>(n);
+}
+void decreaseOwnerCount(ApplyView& v, SLE::Ref a, SLE::Ref s, unsigned n, beast::Journal) {
+    if (!a || a != v.account || s || n > 2) invalid();
+    a->owners -= static_cast<int>(n);
+}
+void decreaseOwnerCountForObject(ApplyView& v, SLE::Ref a, SLE::Ref s, unsigned n,
+                                 beast::Journal j) {
+    if (s != v.row) invalid();
+    decreaseOwnerCount(v,a,{},n,j);
+}
+
+struct PreflightContext { Tx const& tx; };
+struct PreclaimContext { Tx const& tx; ApplyView const& view; beast::Journal j; };
+struct ApplyContext {
+    Tx const& tx;
+    ApplyView& target;
+    beast::Journal journal;
+    ApplyView& view() { return target; }
+};
+struct OracleSet {
+    ApplyContext& ctx_;
+    AccountID accountID_;
+    static NotTEC preflight(PreflightContext const&);
+    static TER preclaim(PreclaimContext const&);
+    TER doApply();
+};
+struct OracleDelete {
+    ApplyContext& ctx_;
+    AccountID accountID_;
+    beast::Journal j_;
+    static NotTEC preflight(PreflightContext const&);
+    static TER preclaim(PreclaimContext const&);
+    static TER deleteOracle(ApplyView&, SLE::Ref, AccountID const&, beast::Journal);
+    TER doApply();
+};
+@@set@@
+@@delete@@
+} // namespace xrpl
+
+namespace xrpl {
+void readFields(Fields& f) {
+    std::cin >> f.time;
+    for (auto& blob : f.bytes) {
+        unsigned tag;
+        if (!(std::cin >> tag)) invalid();
+        if (tag) blob = std::string(tag%1000, static_cast<char>(tag/1000));
+    }
+    unsigned count;
+    if (!(std::cin >> count)) invalid();
+    for (unsigned i = 0; i < count; ++i) {
+        STObject e{sfPriceData};
+        bool priced;
+        std::uint64_t price;
+        unsigned scale;
+        if (!(std::cin >> e.base.n >> e.quote.n >> priced >> price >> scale)) invalid();
+        if (priced) e.price = price;
+        if (scale > 255) invalid();
+        if (scale) e.scale = static_cast<std::uint8_t>(scale);
+        f.data.pushBack(e);
+    }
+}
+unsigned blobCode(std::optional<std::string> const& value) {
+    if (!value) return 0;
+    if (value->empty() || value->find_first_not_of(value->front()) != std::string::npos)
+        invalid();
+    return 1000u * static_cast<unsigned char>(value->front()) + value->size();
+}
+void printRow(SLE::Ref const& r) {
+    if (!r) { std::cout << " 0\n"; return; }
+    std::cout << " 1 " << r->who << ' ' << (r->doc ? 1ULL + *r->doc : 0)
+              << ' ' << r->page << ' ' << r->time;
+    for (auto const& blob : r->bytes) std::cout << ' ' << blobCode(blob);
+    std::cout << ' ' << r->data.size();
+    for (auto const& e : r->data)
+        std::cout << ' ' << e.base.n << ' ' << e.quote.n << ' ' << e.price.has_value()
+                  << ' ' << e.price.value_or(0) << ' ' << unsigned(e.scale.value_or(0));
+    std::cout << '\n';
+}
+} // namespace xrpl
+
+int main() {
+    using namespace xrpl;
+    bool erase;
+    while (std::cin >> erase) {
+        Tx tx;
+        ApplyView v;
+        bool exists, present;
+        Amount funds;
+        std::uint64_t pageCode;
+        if (!(std::cin >> tx.who >> tx.doc >> v.fixes.key >> v.fixes.order >> exists
+                       >> v.close >> funds >> pageCode >> v.remove)) invalid();
+        if (pageCode) v.page = pageCode - 1;
+        if (exists) {
+            v.account = std::make_shared<SLE>(keylet::account(tx.who));
+            v.account->who = tx.who;
+            v.account->balance = funds;
+        }
+        readFields(tx);
+        if (!(std::cin >> present)) invalid();
+        if (present) {
+            v.row = std::make_shared<SLE>(keylet::oracle(tx.who, tx.doc));
+            std::uint64_t docCode;
+            if (!(std::cin >> v.row->who >> docCode >> v.row->page)) invalid();
+            if (docCode) v.row->doc = static_cast<std::uint32_t>(docCode - 1);
+            readFields(*v.row);
+        }
+        auto before = v.row ? std::make_shared<SLE>(*v.row) : nullptr;
+        auto const owners = exists ? v.account->owners : 0;
+        TER f = erase ? OracleDelete::preflight({tx}) : OracleSet::preflight({tx});
+        TER c = 999, a = 999;
+        if (f == tesSUCCESS) {
+            PreclaimContext ctx{tx,v,{}};
+            c = erase ? OracleDelete::preclaim(ctx) : OracleSet::preclaim(ctx);
+            if (c == tesSUCCESS) {
+                ApplyContext app{tx,v,{}};
+                a = erase ? OracleDelete{app,tx.who,{}}.doApply() : OracleSet{app,tx.who}.doApply();
+            }
+        }
+        int delta = a == tesSUCCESS ? v.account->owners - owners : 0;
+        std::cout << f << ' ' << c << ' ' << a << ' ' << v.requested.value_or(999)
+                  << ' ' << delta;
+        printRow(a == tesSUCCESS ? v.row : before);
+    }
+}

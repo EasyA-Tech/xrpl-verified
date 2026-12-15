@@ -1,0 +1,50 @@
+{
+  "elf_sha256": "2c752ded1fe7962bcf998da4470846f74be211a898e9a861aa1479761f594f33",
+  "z3": "4.13.4",
+  "functions": {
+    "inv_fee": {
+      "start": "0x11000",
+      "instructions": 10,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "inv_net": {
+      "start": "0x11028",
+      "instructions": 15,
+      "terminal_guards": 2,
+      "query_result": "unsat"
+    },
+    "inv_balances": {
+      "start": "0x11064",
+      "instructions": 32,
+      "terminal_guards": 4,
+      "query_result": "unsat"
+    },
+    "inv_low": {
+      "start": "0x110e4",
+      "instructions": 54,
+      "terminal_guards": 49,
+      "query_result": "unsat"
+    },
+    "inv_high": {
+      "start": "0x111bc",
+      "instructions": 68,
+      "terminal_guards": 81,
+      "query_result": "unsat"
+    }
+  },
+  "negative_controls": {
+    "inv_fee": {
+      "pc": "0x11010",
+      "original": "0xec560613",
+      "modified": "0xec660613",
+      "query_result": "sat"
+    },
+    "inv_high": {
+      "pc": "0x1125c",
+      "original": "0x7800693",
+      "modified": "0x7900693",
+      "query_result": "sat"
+    }
+  }
+}

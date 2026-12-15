@@ -1,0 +1,305 @@
+// Only @@ markers are replaced. The method body runs with typed observations.
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <type_traits>
+#include <cstdint>
+#include <iostream>
+#include <limits>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace xrpl {
+using TER=int;
+using U64=std::uint64_t;
+using U32=std::uint32_t;
+using I64=std::int64_t;
+using UInt256=U64; // small domain and removable-entry identifiers
+using Opt=std::optional<UInt256>;
+@@ter@@
+@@success@@
+@@constants@@
+@@parity@@
+@@maxToken@@
+[[noreturn]] void invalid(){std::cerr<<"fixture contract failed\n";std::abort();}
+// The comparison targets release semantics, including unsigned decrement at zero.
+#define XRPL_ASSERT(cond,message) ((void)0)
+#define JLOG(x) (x)
+struct Sink {
+    Sink debug() const{return {};}
+    Sink error() const{return {};}
+    template<class T> Sink operator<<(T const&) const{return {};}
+};
+namespace beast {constexpr int kZero=0;}
+struct Rate {U32 value;};
+enum Feature {featureMPTokensV2,fixCleanup3_5_0};
+struct Rules {
+    U32 bits;
+    bool enabled(Feature f) const {return bits&(1U<<f);}
+};
+struct Tx {
+    U32 flags;
+    bool isFlag(U32 f) const {return flags&f;}
+};
+struct Context {Tx tx;};
+struct Issue {bool xrp;bool native() const {return xrp;}};
+struct MPTIssue {};
+struct Asset {
+    U32 id;
+    bool mpt() const {return id==3||id==4;}
+    U32 issuer() const {return id==0?0:((id==2||id==4)?10:15);}
+    bool operator==(Asset const&) const=default;
+    template<class F,class G> void visit(F f,G g) const {
+        if(mpt()) g(MPTIssue{}); else f(Issue{id==0});
+    }
+};
+Asset noIssue(){return {5};}
+void fail(U32 stage);
+struct STAmount {
+    @@limits@@
+    Asset type{};
+    U64 value_=0;
+    bool isNegative_=false;
+    int offset_=0;
+    STAmount()=default;
+    explicit STAmount(U64 x):value_(x){}
+    STAmount(Asset a,U64 x,int e=0):type(a),value_(x),offset_(e){}
+    U64 mantissa() const {return value_;}
+    U32 getIssuer() const {return type.issuer();}
+    bool native() const {return type.id==0;}
+    template<class T> bool holds() const {static_assert(std::is_same_v<T,MPTIssue>);return type.mpt();}
+    Asset const& asset() const {return type;}
+    bool integral() const {return native()||type.mpt();}
+    void clear();
+    bool operator==(STAmount const&) const=default;
+    bool operator==(int) const {return value_==0;}
+    bool operator<(int) const {return isNegative_;}
+    bool operator<=(int) const {return isNegative_||!value_;}
+    bool operator>=(int) const {return !isNegative_;}
+    bool operator>(STAmount const& b) const {
+        if(type!=b.type||offset_!=b.offset_||isNegative_) invalid();
+        return b.isNegative_||value_>b.value_;
+    }
+    STAmount& operator-=(STAmount const& b) {
+        fail(9);
+        if(type!=b.type||isNegative_||b.isNegative_||offset_!=b.offset_) invalid();
+        isNegative_=value_<b.value_;
+        value_=isNegative_?b.value_-value_:value_-b.value_;
+        if (!value_) clear();
+        return *this;
+    }
+};
+@@clear@@
+struct Amounts {STAmount in,out;};
+struct STPath {
+    U32 hops=0;
+    void emplaceBack(std::nullopt_t,U32 currency,std::nullopt_t){if(currency)invalid();++hops;}
+};
+U32 xrpCurrency(){return 0;}
+struct STPathSet : std::vector<STPath> {
+    void emplaceBack(STPath p){push_back(p);}
+};
+enum class OfferCrossing {Yes,Sell};
+enum class FreezeHandling {ZeroIfFrozen};
+enum class AuthHandling {ZeroIfUnauthorized};
+namespace keylet {U32 offer(U32 id){return id;}}
+struct Attempt {U32 id;bool main;TER code;};
+struct Request {
+    STAmount deliver;
+    U32 src,dst;
+    bool via,defaults,partial,owner,sell;
+    U64 quality;
+    STAmount send;
+    Opt domain;
+};
+struct Result {
+    TER code;
+    STAmount actualAmountIn,actualAmountOut;
+    std::vector<U32> removableOffers;
+    TER result() const{return code;}
+};
+struct Case {
+    Rules rules;
+    Tx tx;
+    Opt domain;
+    Amounts amount;
+    U32 start,finish,transfer;
+    U64 own,gross,grossQuality,composed;
+    bool grossOverflow,compositionOverflow;
+    Result engine;
+    U64 net;
+    U32 error;
+    std::vector<std::array<U32,2>> disposition;
+    std::optional<Request> request;
+    std::vector<Attempt> attempts;
+    std::vector<U32> targets;
+    std::array<std::vector<U32>,2> removed;
+    U32 reads=0;
+};
+Case z{};
+void fail(U32 stage){
+    if (z.error==stage) throw std::runtime_error("supplied stage failure");
+}
+
+struct PaymentSandbox {
+    bool main;
+    Rules const& rules() const{return z.rules;}
+    U32 event(U32 id) const {
+        if (id<11 || (id-11)%2) invalid();
+        return z.disposition.at((id-11)/2)[main?0:1];
+    }
+    U32 peek(U32 id) const {
+        auto mode=event(id);
+        if (mode==3) throw std::runtime_error("supplied peek failure");
+        return mode?id:0;
+    }
+};
+TER offerDelete(PaymentSandbox& sb,U32 id,Sink const&){
+    auto mode=sb.event(id);
+    auto status=mode==1?0:(mode==2?-195:999);
+    z.attempts.push_back({id,sb.main,status});
+    if (mode==4) throw std::runtime_error("supplied deletion failure");
+    if (status==0) z.removed[sb.main?0:1].push_back(id);
+    return status;
+}
+STAmount accountFunds(PaymentSandbox& sb,U32 a,STAmount const& x,
+                      FreezeHandling,AuthHandling,Sink const&){
+    if (!sb.main||a!=10||x!=z.amount.in||z.reads>1) invalid();
+    bool before=z.reads++==0;
+    fail(before?1:7);
+    auto n=before?z.start:z.finish;
+    STAmount out{x.type,n==999?1:n};
+    out.isNegative_=n==999;
+    return out;
+}
+Rate transferRate(PaymentSandbox& sb,STAmount const& x) {
+    if (!sb.main||x!=z.amount.in) invalid();
+    fail(2);
+    return {z.transfer};
+}
+STAmount multiplyRound(STAmount const& x,Rate r,Asset a,bool up){
+    if (a!=x.type||!up||r.value!=z.transfer) invalid();
+    if (a==noIssue()){
+        if (x.mantissa()!=z.amount.in.mantissa()) invalid();
+        fail(4);
+        return {a,z.gross};
+    }
+    if (x!=z.amount.in) invalid();
+    fail(3);
+    if (z.grossOverflow) throw std::overflow_error("supplied overflow");
+    return {a,z.gross};
+}
+STAmount divideRound(STAmount const& x,Rate r,Asset a,bool up){
+    if (x!=z.engine.actualAmountIn||a!=x.type||!up||r.value!=z.transfer) invalid();
+    fail(8);
+    return {a,z.net};
+}
+U64 getRate(STAmount const& out,STAmount const& in){
+    // A fee-quality token is only passed to composedQuality below.
+    if (out==STAmount(QUALITY_ONE)&&in==STAmount(z.transfer)) return z.transfer;
+    if (out!=z.amount.out) invalid();
+    if (in==z.amount.in) return z.own;
+    if (in.mantissa()!=z.gross||(in.type!=z.amount.in.type&&in.type!=noIssue())) invalid();
+    return z.grossQuality;
+}
+struct Quality {
+    U64 value_;
+    explicit Quality(U64 q):value_(q){}
+    Quality(STAmount const& out, STAmount const& in):value_(getRate(out,in)){}
+    Quality& operator++();
+    STAmount rate() const{return {noIssue(),value_};}
+};
+@@increment@@
+Quality composedQuality(Quality fee,Quality own){
+    if (fee.value_!=z.transfer||own.value_!=z.own) invalid();
+    fail(5);
+    if (z.compositionOverflow) throw std::overflow_error("supplied composition overflow");
+    return Quality(z.composed);
+}
+STAmount divRoundStrict(STAmount const& x,STAmount const& rate,Asset a,bool up) {
+    if (x.type!=z.amount.in.type||a!=z.amount.out.type||
+        rate!=STAmount(noIssue(),z.own)||up) invalid();
+    fail(10);
+    STAmount out{a,x.mantissa()/2};
+    if (!out.mantissa()) out.clear();
+    return out;
+}
+STAmount mulRound(STAmount const& x,STAmount const& rate,Asset a,bool up) {
+    if (x.type!=z.amount.out.type||a!=z.amount.in.type||
+        rate!=STAmount(noIssue(),z.own)||!up) invalid();
+    fail(11);
+    STAmount out{a,x.mantissa()*2};
+    if (!out.mantissa()) out.clear();
+    return out;
+}
+Result flow(PaymentSandbox& sb, STAmount const& deliver,U32 src,U32 dst,STPathSet const& paths,
+            bool defaults,bool partial,bool owner,OfferCrossing mode,Quality threshold,
+            STAmount const& send,Opt domain,Sink const&){
+    if (!sb.main||paths.size()>1||(!paths.empty()&&paths[0].hops!=1)) invalid();
+    z.request=Request{deliver,src,dst,!paths.empty(),defaults,partial,owner,mode==OfferCrossing::Sell,
+                      threshold.value_,send,domain};
+    fail(6);
+    z.targets=z.engine.removableOffers;
+    return z.engine;
+}
+struct OfferCreate {
+    Context ctx_;
+    U32 accountID_=10;
+    Sink j_;
+    std::pair<TER,Amounts> flowCross(PaymentSandbox&,PaymentSandbox&,Amounts const&,Opt const&);
+};
+@@cross@@
+void amount(STAmount const& x) {
+    std::cout<<' '<<x.type.id<<' '<<x.value_<<' '<<x.isNegative_<<' '<<x.offset_;
+}
+void execute(){
+    U32 domain,ik,ok,count;
+    U64 actualIn,actualOut;
+    if (!(std::cin>>z.rules.bits>>z.tx.flags>>domain>>ik>>ok>>z.start>>z.finish
+        >>z.transfer>>z.own>>z.gross>>z.grossOverflow>>z.grossQuality>>z.composed
+        >>z.compositionOverflow>>z.engine.code>>actualIn>>actualOut>>z.net>>z.error>>count)) invalid();
+    if (domain) z.domain=domain;
+    z.amount={{Asset{ik},200},{Asset{ok},100}};
+    z.engine.actualAmountIn={Asset{ik},actualIn};
+    z.engine.actualAmountOut={Asset{ok},actualOut};
+    for (U32 i=0;i<count;++i) {
+        U32 p,c;
+        if (!(std::cin>>p>>c)) invalid();
+        z.disposition.push_back({p,c});
+        z.engine.removableOffers.push_back(11+2*i);
+    }
+    OfferCreate offer{{z.tx}};
+    PaymentSandbox psb{true},cancel{false};
+    auto [code,after]=offer.flowCross(psb,cancel,z.amount,z.domain);
+    std::cout<<code;
+    amount(after.in); amount(after.out);
+    std::cout<<' '<<bool(z.request);
+    if (z.request){
+        auto const& r=*z.request;
+        amount(r.deliver);
+        std::cout<<' '<<r.src<<' '<<r.dst<<' '<<r.via<<' '<<r.defaults<<' '<<r.partial
+                 <<' '<<r.owner<<' '<<r.sell<<' '<<r.quality;
+        amount(r.send);
+        std::cout<<' '<<r.domain.value_or(0);
+    }
+    std::cout<<' '<<z.targets.size();
+    for (auto i:z.targets) std::cout<<' '<<i;
+    std::cout<<' '<<z.attempts.size();
+    for (auto a:z.attempts) std::cout<<' '<<a.id<<' '<<a.main<<' '<<a.code;
+    for (auto const& ids:z.removed) {
+        std::cout<<' '<<ids.size();
+        for (auto id:ids) std::cout<<' '<<id;
+    }
+    std::cout<<'\n';
+}
+}
+int main(){
+    unsigned group;
+    while(std::cin>>group){
+        xrpl::z={};
+        xrpl::execute();
+    }
+}

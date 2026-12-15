@@ -1,0 +1,280 @@
+// MPT step replay with typed funds, authorization, lock and send observations.
+#include <algorithm>
+#include <array>
+#include <compare>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
+namespace boost::container {template<class T>using flat_set=std::set<T>;}
+namespace boost::multiprecision {using int128_t=__int128;}
+namespace xrpl {
+using I=std::int64_t;
+using N=std::uint64_t;
+using U32=std::uint32_t;
+using TER=int;
+using AccountID=N;
+using Currency=N;
+using UInt256=N;
+using Opt=std::optional<N>;
+using std::to_string;
+@@ter@@
+@@mode@@
+@@cap@@
+@@one@@
+#define JLOG(x) (x)
+#define XRPL_ASSERT(x,msg) ((void)0)
+#define UNREACHABLE(msg) ((void)0)
+[[noreturn]] void invalid(){std::abort();}
+namespace beast {
+constexpr I kZero=0;
+struct Journal {
+    int sink=0;
+    static int getNullSink(){return 0;}
+    Journal trace()const{return {};}
+    Journal debug()const{return {};}
+    Journal error()const{return {};}
+    Journal fatal()const{return {};}
+    Journal warn()const{return {};}
+    template<class T>Journal operator<<(T const&)const{return {};}
+};
+}
+
+struct MPTAmount {
+    using value_type=I;
+    I x;
+    MPTAmount(I n=0):x(n){}
+    I value()const{return x;}
+    int signum()const{return (x>0)-(x<0);}
+    MPTAmount operator-(MPTAmount o)const{return MPTAmount(x-o.x);}
+    auto operator<=>(MPTAmount const&)const=default;
+};
+template<class E> [[noreturn]] void Throw(char const* msg){throw E(msg);}
+@@ratio@@
+@@near@@
+std::string to_string(MPTAmount a){return std::to_string(a.x);}
+struct EitherAmount {
+    MPTAmount value;
+    EitherAmount(MPTAmount n):value(n){}
+    template<class T>bool holds()const{return std::is_same_v<T,MPTAmount>;}
+    template<class T>T const& get()const{return value;}
+};
+struct MPTID {
+    N sequence,issuer;
+    auto operator<=>(MPTID const&)const=default;
+};
+struct MPTIssue {
+    MPTID id;
+    MPTIssue(MPTID const& t):id(t){}
+    auto operator<=>(MPTIssue const&)const=default;
+    MPTID const& getMptID()const{return id;}
+    N const& getIssuer()const{return id.issuer;}
+};
+struct STAmount {MPTIssue issue;I amount;};
+STAmount toSTAmount(MPTAmount m,MPTIssue i){return {i,m.x};}
+template<class T>T toAmount(MPTAmount m){return m;}
+struct Quality {I numerator,denominator;};
+Quality getRate(STAmount o,STAmount i){
+    if(o.issue!=i.issue)invalid();
+    return {i.amount,o.amount};
+}
+struct FlowException {};
+// Supply the observed Number comparison. Division and precision are external.
+bool wide;
+struct Number {
+    Number(I,int=0){}
+    Number operator/(Number)const{return 0;}
+    bool operator>(Number)const{return wide;}
+};
+struct Asset {
+    MPTIssue issue;
+    template<class T>T get()const{return issue;}
+};
+struct Book {Asset out;};
+struct SLE {using ConstRef=SLE const*; I max;};
+struct Key {bool root;};
+namespace keylet {
+Key account(AccountID){return {true};}
+Key mptokenIssuance(MPTIssue){return {false};}
+}
+enum class FreezeHandling {IgnoreFreeze};
+enum class AuthHandling {IgnoreAuth};
+enum class DebtDirection {Issues,Redeems};
+enum class StrandDirection {Forward,Reverse};
+bool redeems(DebtDirection d){return d==DebtDirection::Redeems;}
+bool issues(DebtDirection d){return !redeems(d);}
+DebtDirection dir(bool b){return b?DebtDirection::Redeems:DebtDirection::Issues;}
+bool bit(N n,N i){return n&(N(1)<<i);}
+struct ReadView {
+    N src,dst,flags;
+    I balance;
+    U32 rate;
+    SLE line;
+    SLE const* read(Key k)const{
+        return (k.root?!bit(flags,9):line.max>=0)?&line:nullptr;
+    }
+};
+struct ApplyView:ReadView {
+    bool created=false;
+    TER code=0;
+    I sent=-1;
+};
+struct PaymentSandbox:ApplyView {};
+struct Rate {U32 value;};
+Rate transferRate(ReadView const& v,MPTID){return {v.rate};}
+I maxMPTAmount(SLE const& sle){return sle.max;}
+MPTAmount accountFunds(ReadView const& v,N id,MPTIssue,FreezeHandling,AuthHandling,beast::Journal){
+    if(v.src!=id)invalid();
+    return v.balance;
+}
+bool isGlobalFrozen(ReadView const& v,MPTIssue){return bit(v.flags,10);}
+bool isIndividualFrozen(ReadView const& v,N,MPTIssue){return bit(v.flags,11);}
+bool isVaultPseudoAccountFrozen(ReadView const& v,N,MPTIssue,int){return bit(v.flags,12);}
+TER requireAuth(ReadView const& v,MPTIssue,N account){
+    return account==v.src?(bit(v.flags,13)?134:0):(bit(v.flags,14)?135:0);
+}
+bool isFrozen(ReadView const& v,N,MPTIssue){return bit(v.flags,15);}
+TER canTransfer(ReadView const& v,MPTIssue,N,N){return bit(v.flags,16)?145:0;}
+TER canTrade(ReadView const& v,MPTIssue){return bit(v.flags,17)?146:0;}
+TER checkCreateMPT(ApplyView& v,MPTIssue issue,N id,beast::Journal){
+    if(v.dst!=id||issue.id!=MPTID{9,30})invalid();
+    v.created=true;
+    return v.code=bit(v.flags,20)?121:0;
+}
+TER directSendNoFee(ApplyView& v,N src,N dst,STAmount a,bool check,beast::Journal){
+    if(check||v.src!=src||v.dst!=dst||a.issue.id!=MPTID{9,30})invalid();
+    v.sent=a.amount;
+    return v.code=bit(v.flags,21)?128:0;
+}
+struct Step {
+    virtual ~Step()=default;
+    virtual std::optional<std::pair<AccountID,AccountID>> directStepAccts()const{return {};}
+    virtual std::optional<AccountID> directStepSrcAcct()const{return {};}
+    virtual std::optional<EitherAmount> cachedIn()const{return {};}
+    virtual std::optional<EitherAmount> cachedOut()const{return {};}
+    virtual DebtDirection debtDirection(ReadView const&,StrandDirection)const{return dir(false);}
+    virtual U32 lineQualityIn(ReadView const&)const{return 0;}
+    virtual std::optional<Book> bookStepBook()const{return {};}
+    virtual std::pair<std::optional<Quality>,DebtDirection> qualityUpperBound(ReadView const&,DebtDirection)const{return {};}
+    virtual std::pair<bool,EitherAmount> validFwd(PaymentSandbox&,ApplyView&,EitherAmount const&){invalid();}
+    virtual bool equal(Step const&)const{return false;}
+    virtual std::string logString()const{return {};}
+};
+struct Prev:Step {
+    U32 quality;
+    N prev;
+    U32 lineQualityIn(ReadView const&)const override{return quality;}
+    DebtDirection debtDirection(ReadView const& v,StrandDirection s)const override{
+        return dir(bit(v.flags,s==StrandDirection::Forward?19:18));
+    }
+    std::optional<Book> bookStepBook()const override{
+        if(prev<2)return {};
+        return Book{Asset{MPTID{7+prev,30}}};
+    }
+};
+template<class I,class O,class D>struct StepImp:Step {};
+struct StrandContext {
+    ReadView const& view;
+    beast::Journal j;
+    Step const* prevStep;
+    bool isFirst,isLast;
+    N strandSrc,strandDst;
+    MPTIssue strandDeliver;
+    OfferCrossing offerCrossing;
+    mutable std::array<std::set<MPTIssue>,2> seenDirectAssets;
+    std::set<MPTIssue> seenBookOuts;
+    N strandSize=1;
+};
+@@end@@
+
+template<class T>void emit(T v){std::cout<<' '<<v;}
+template<class Base>struct Probe:Base {
+    using Base::Base;
+    using Base::cache_;
+    using Base::maxPaymentFlow;
+    using Base::qualities;
+};
+void row(N mode){
+    PaymentSandbox sb{};
+    ApplyView af{};
+    N prev,flags;
+    Prev p;
+    if(!(std::cin>>sb.src>>sb.dst>>flags>>prev>>sb.balance>>sb.line.max>>p.quality>>sb.rate))invalid();
+    p.prev=prev;sb.flags=flags;wide=bit(flags,22);
+    MPTID token{9,30};
+    StrandContext c{sb,{},prev?&p:nullptr,bit(flags,0),bit(flags,1),
+        bit(flags,4)?30u:11u,bit(flags,5)?30u:12u,
+        MPTID{bit(flags,3)?9u:8u,30},bit(flags,2)?OfferCrossing::Yes:OfferCrossing::No,{},{}};
+    for(N i=0;i<2;++i)if(bit(flags,6+i))c.seenDirectAssets[i].insert(token);
+    if(bit(flags,8))c.seenBookOuts.insert(token);
+    std::cout<<mode;
+    if(mode==0){
+        auto [code,s]=makeMptEndpointStep(c,sb.src,sb.dst,token);
+        emit(code);emit(bool(s));
+        for(auto const& a:c.seenDirectAssets)emit(a.count(token));
+        if(s){
+            emit(bool(dynamic_cast<MPTEndpointOfferCrossingStep*>(s.get())));
+            auto const accounts=s->directStepAccts().value();
+            emit(accounts.first);emit(accounts.second);
+        }
+    }else{
+        I x,y,z;
+        bool cached,d;
+        if(!(std::cin>>cached>>x>>y>>z>>d))invalid();
+        auto run=[&](auto step){
+            auto& a=step.cache_;
+            if(cached)a.emplace(x,y,z,dir(d));
+            if(mode==1){
+                auto [max,debt]=step.maxPaymentFlow(sb);
+                emit(max.x);emit(redeems(debt));emit(step.lineQualityIn(sb));
+                for(auto s:{StrandDirection::Reverse,StrandDirection::Forward}){
+                    auto [q,r]=step.qualities(sb,debt,s);
+                    emit(redeems(step.debtDirection(sb,s)));emit(q);emit(r);
+                }
+                for(bool prior:{false,true}){
+                    auto [q,v]=step.qualityUpperBound(sb,dir(prior));
+                    emit(redeems(v));emit(q.value().numerator);emit(q.value().denominator);
+                }
+                return;
+            }
+            if(mode==2){
+                if(!a||!(std::cin>>x>>y>>z>>d))invalid();
+                step.setCacheLimiting(x,y,z,dir(d));
+            }else if(mode==3){
+                N op;I n;
+                if(!(std::cin>>op>>n))invalid();
+                boost::container::flat_set<UInt256> keys;
+                if(op==2){
+                    auto [b,m]=step.validFwd(sb,af,EitherAmount(MPTAmount(n)));
+                    emit(b);emit(m.value.x);
+                }else{
+                    if(op&&!a)invalid();
+                    auto [pay,get]=op?step.fwdImp(sb,af,keys,n):step.revImp(sb,af,keys,n);
+                    emit(pay.x);emit(get.x);
+                }
+                emit(sb.created);emit(sb.sent);emit(sb.code);emit(bool(a));
+            }else invalid();
+            if(a){
+                emit(a->in.x);emit(a->srcToDst.x);emit(a->out.x);emit(redeems(a->srcDebtDir));
+            }
+        };
+        if(bit(flags,2))run(Probe<MPTEndpointOfferCrossingStep>(c,sb.src,sb.dst,token));
+        else run(Probe<MPTEndpointPaymentStep>(c,sb.src,sb.dst,token));
+    }
+    std::cout<<'\n';
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);std::cin.tie(nullptr);
+    unsigned group,mode;
+    while(std::cin>>group>>mode)xrpl::row(mode);
+    if(!std::cin.eof())return 1;
+}

@@ -1,0 +1,208 @@
+// Observed path construction and typed engine results for the release dispatcher.
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <optional>
+#include <set>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+namespace boost::container {template<class T>using flat_set=std::set<T>;}
+namespace xrpl {
+using N=std::uint64_t;
+using S=std::int64_t;
+using AccountID=N;
+using Currency=N;
+using UInt256=N;
+using Opt=std::optional<N>;
+using Keys=boost::container::flat_set<N>;
+using TER=int;
+struct MPTID {};
+@@ter@@
+@@mode@@
+[[noreturn]] void invalid(){std::abort();}
+#define XRPL_ASSERT(x,msg) do{if(!(x))invalid();}while(false)
+namespace beast {
+struct Journal {
+    explicit operator bool()const{return false;}
+    Journal trace()const{return {};}
+    template<class T>Journal operator<<(T const&)const{return {};}
+};
+}
+constexpr bool isXRP(Currency c){return c==0;}
+constexpr Currency xrpCurrency(){return 0;}
+constexpr AccountID xrpAccount(){return 0;}
+@@issue@@
+struct MPTIssue{N sequence,issuer;};
+template<int K>struct Quantity {
+    static constexpr unsigned kind=K;
+    S n;
+    int e;
+    int signum()const{return (n>0)-(n<0);}
+    S mantissa()const{return n;}
+    int exponent()const{return e;}
+    S drops()const{return n;}
+};
+using XRPAmount=Quantity<0>;
+using IOUAmount=Quantity<1>;
+using MPTAmount=Quantity<2>;
+@@visitor@@
+@@asset@@
+struct STAmount {
+    struct Unchecked {};
+    Asset value=xrpIssue();
+    N magnitude=0;
+    int exponent=0;
+    bool negative=false;
+    STAmount()=default;
+    STAmount(Asset const& a,N n,int e,bool neg,Unchecked):value(a),magnitude(n),exponent(e),negative(neg){}
+    STAmount(N n,bool neg):magnitude(n),negative(neg){}
+    STAmount(MPTAmount m,MPTIssue const& a):value(a),magnitude(m.n<0?-m.n:m.n),negative(m.n<0){}
+    Asset const& asset()const{return value;}
+    S signedValue()const{return negative?-S(magnitude):S(magnitude);}
+    XRPAmount xrp()const{return {signedValue(),0};}
+    MPTAmount mpt()const{return {signedValue(),0};}
+    IOUAmount iou()const{return {signedValue(),exponent};}
+};
+@@amounts@@
+namespace path {
+struct RippleCalc {
+    @@output@@
+};
+namespace detail {struct FlowDebugInfo {};}
+}
+struct Quality {N word;};
+struct PaymentSandbox {
+    N view;
+    void apply(PaymentSandbox& parent){parent.view=view;}
+};
+struct AMMContext {
+    AccountID source;
+    bool multi;
+    void setMultiPath(bool v){multi=v;}
+};
+struct Element {N account,kind,asset,issuer;};
+using STPathSet=std::vector<std::vector<Element>>;
+struct Strand {
+    N id;
+    std::array<int const*,0> steps;
+    auto begin()const{return steps.begin();}
+    auto end()const{return steps.end();}
+    auto size()const{return steps.size();}
+};
+using Strands=std::vector<Strand>;
+struct Profile {TER build,code;N count,magnitude,removed;};
+Profile profile;
+template<class T>void emit(T x){std::cout<<' '<<x;}
+void assetFields(Asset const& a){
+    a.visit([](Issue const& i){emit(i.currency==0?0:1);emit(i.currency);emit(i.account);},
+            [](MPTIssue const& i){emit(2);emit(i.sequence);emit(i.issuer);});
+}
+void amountFields(STAmount const& a){
+    assetFields(a.value);emit(a.magnitude);emit(a.negative);emit(a.exponent);
+}
+void pathFields(STPathSet const& paths){
+    emit(paths.size());
+    for(auto const& p:paths){
+        emit(p.size());
+        for(auto const& e:p){
+            emit(e.account);emit(e.kind);emit(e.asset);emit(e.issuer);
+        }
+    }
+}
+std::pair<TER,Strands>
+toStrands(PaymentSandbox& view,N src,N dst,Asset const& deliver,std::optional<Quality> limit,
+          std::optional<Asset> cap,STPathSet const& paths,bool defaultPaths,bool ownerPays,
+          OfferCrossing mode,AMMContext& context,Opt domain,beast::Journal){
+    emit(view.view);emit(src);emit(dst);assetFields(deliver);emit(limit?limit->word:0);
+    emit(bool(cap));if(cap)assetFields(*cap);
+    pathFields(paths);emit(defaultPaths);emit(ownerPays);emit(int(mode));
+    emit(context.source);emit(context.multi);emit(domain.value_or(0));
+    Strands slots;
+    for(N i=0;i<profile.count;++i)slots.push_back({i*2+7,{}});
+    emit(profile.build);
+    return {profile.build,slots};
+}
+template<class I,class O>struct Result {
+    TER ter;
+    I in;
+    O out;
+    std::optional<PaymentSandbox> sandbox;
+    Keys removableOffers;
+};
+template<class T>T amount(N coeff,bool negative,int exp){
+    S m=S(coeff);
+    if(T::kind==1&&m)m+=1000000000000000LL;
+    return T{negative?-m:m,T::kind==1?(m?exp:-100):0};
+}
+template<class I,class O>Result<I,O>
+flow(PaymentSandbox const& view,Strands const& slots,O const& out,bool partial,OfferCrossing mode,
+     std::optional<Quality> limit,std::optional<STAmount> max,beast::Journal,AMMContext& context,
+     path::detail::FlowDebugInfo*){
+    emit(view.view);emit(slots.size());for(auto const& s:slots)emit(s.id);
+    emit(I::kind);emit(O::kind);emit(context.multi);emit(out.n);emit(out.e);
+    emit(partial);emit(int(mode));emit(limit?limit->word:0);
+    emit(bool(max));if(max)amountFields(*max);
+    bool zero=profile.magnitude==0;
+    I pay=amount<I>(zero?0:103,profile.magnitude==2,-13);
+    O get=amount<O>(zero?0:71,profile.magnitude==3,-12);
+    Keys keys;
+    if(profile.removed)keys.insert(21);
+    if(profile.removed>1)keys.insert(9);
+    return {profile.code,pay,get,PaymentSandbox{701},keys};
+}
+@@dispatch@@
+Asset token(N code){
+    switch(code){
+        case 1:return xrpIssue();
+        case 2:return Issue{3,31};
+        case 3:return Issue{4,32};
+        case 4:return MPTIssue{20,33};
+        case 5:return MPTIssue{21,34};
+    }
+    invalid();
+}
+STAmount input(N code,bool negative,N magnitude){
+    auto asset=token(code);
+    bool iou=code==2||code==3;
+    return STAmount(asset,magnitude+(iou?1000000000000000ULL:0),iou?-14:0,negative,{});
+}
+void row(){
+    N from,to,src,path,mask,mode,q,d,build,engine;
+    bool neg;
+    if(!(std::cin>>from>>to>>src>>path>>mask>>mode>>q>>d>>neg>>build>>profile.count
+          >>profile.magnitude>>engine>>profile.removed))invalid();
+    constexpr TER builds[]={tesSUCCESS,temBAD_PATH,temBAD_PATH_LOOP,tecNO_ISSUER};
+    constexpr TER results[]={tesSUCCESS,tecPATH_PARTIAL,tecPATH_DRY,telFAILED_PROCESSING};
+    if(build>3||engine>3||mode>2||profile.count>4)invalid();
+    profile.build=builds[build];profile.code=results[engine];
+    PaymentSandbox view{17};
+    STPathSet paths;
+    if(path>0)paths.push_back({{114,0,0,0},{0,1,19,81}});
+    if(path>1)paths.push_back({{0,2,500,0}});
+    std::optional<Quality> limit;
+    if(q)limit=Quality{q};
+    std::optional<STAmount> cap;
+    if(from)cap=input(from,neg,150);
+    Opt domain;
+    if(d)domain=d;
+    auto result=flow(view,input(to,false,91),src,51,paths,mask&1,mask&2,mask&4,
+                     OfferCrossing(mode),limit,cap,domain,{},nullptr);
+    emit(result.result());amountFields(result.actualAmountIn);amountFields(result.actualAmountOut);
+    emit(view.view);emit(result.removableOffers.size());
+    for(auto k:result.removableOffers)emit(k);
+    std::cout<<'\n';
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
+    unsigned group;
+    while(std::cin>>group){std::cout<<group;xrpl::row();}
+    if(!std::cin.eof())return 1;
+}
+

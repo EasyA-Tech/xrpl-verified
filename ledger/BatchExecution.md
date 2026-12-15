@@ -1,0 +1,33 @@
+# Batch admission and execution
+
+[Common stages](ApplySteps.md) · [Decoded field rules](Decoded.md) · [Admission](proofs/BatchAdmission.lean) · [Signers](proofs/BatchRoles.lean) · [Costs](proofs/BatchCosts.lean) · [Execution](proofs/BatchExecution.lean)
+
+The model separates the outer Batch transaction from its inner transactions. The outer result determines whether the inner loop runs. In particular, rolling back every inner action can leave the outer transaction applied. The reference is the [two application routines](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/apply.cpp#L175-L317) in the pinned release. This analysis says nothing about whether Batch is enabled on any particular network.
+
+## Admission
+
+* [Construction](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/protocol/STTx.cpp#L625-L640) rejects more than eight items or a nested Batch. `build_iff` proves these two checks on decoded items. Other decoding requirements are assumed. [Batch.lean](proofs/Batch.lean) treats local field structure.
+* [Preflight](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/transactors/system/Batch.cpp#L271-L488) requires exactly one [mode flag](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/TxFlags.h#L202-L205), at least two items, no outer reserve sponsorship and at most 24 Batch signers. `flight_iff` characterizes success including the amendment-dependent wrapper check, [15 conditionally excluded types](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/tx/transactors/system/Batch.h#L69-L85), unique transaction IDs, the inner flag, signature field restrictions, a zero inner fee and absence of fee sponsorship. Each item passes the common dispatcher and chooses sequence or ticket. Atomic and UntilFailure also require distinct account and sequence-proxy pairs. Hashes, transaction-specific callbacks and decoded fields are inputs.
+* [Signer coverage](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/transactors/system/Batch.cpp#L490-L590) uses a sorted, duplicate-free list of required accounts. The list includes initiators after delegation, counterparties and co-signing sponsors, excluding the outer owner. On the ordinary route, `coverage` requires exact agreement, strictly increasing accounts above zero and the key tests. The proposal branch skips this test. [Ordinary and Batch signing](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/transactors/system/Batch.cpp#L597-L667) use separate observed results. `sequence_iff` treats the [additional sequence preview](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/transactors/system/Batch.cpp#L172-L220) on open atomic batches under the cleanup amendment.
+* [Base fees](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/transactors/system/Batch.cpp#L55-L167) use nonnegative inputs. `total_iff` gives the exact sum of the ledger base fee, the ordinary outer charge, every inner base fee and one base fee per counted Batch signature. All inner quotes must be present. The signer count is at most 24, each contributes at most 32 signatures, and the sum must fit in 2⁶³ − 1. Failure gives the fallback base fee quote and [preclaim](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/transactors/system/Batch.cpp#L223-L227) code 136.
+
+## What is retained
+
+An event records a return code and an applied flag. The step function can depend on the tentative state produced so far. `advance` keeps a step's changes only when it is applied and its code is zero or at least 100. `counts` counts the applied flags. `merge_iff` specifies the final merge into the outer view. `exact_trace` proves that attempts form the exact prefix through the first stopping event, inclusive, of a hypothetical execution of every item. `length_bound` bounds the number of attempts. `exact_staging` identifies the staged state with running the steps on that prefix. `preserve` lifts any invariant preserved by retained steps to the committed result.
+
+| Mode | Stop condition | Result of the inner loop | Example marker |
+|---|---|---|---:|
+| AllOrNothing | First nonzero code | Restore the post-outer state on any nonzero code. Otherwise keep the full result. | 8 |
+| UntilFailure | First nonzero code | Keep the prefix, including any applied fee claim at the stop. | 82 |
+| OnlyOne | First zero code | Earlier applied fee claims can remain alongside the first success. | 821 |
+| Independent | End of the list | Consider every item for retention. | 82121 |
+
+In `exact_modes` the state starts at 7 and a successful outer Batch changes it to 8. The synthetic inner codes are `[104, −99, 0, 139, 0]`. The test appends digit 1 for an applied success and 2 for an applied fee claim. These markers are a way to see which actions survive. They do not encode balances or actual fees.
+
+Only an applied, successful outer Batch runs the inner loop. The application verdict is success for an applied outer result. For unapplied results, the [code classes](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/TER.h#L661-L696) give failure for −399 ≤ code < −99 and retry otherwise. This classification gives no guarantee of a later retry or eventual success.
+
+## Native comparison
+
+The [Lean fixture](tools/BatchFixture.lean) produces [40,681 reference rows](evidence/batch-cases.txt). The [extractor](tools/batch_native.py) and [C++ harness](tools/batch.cpp.in) check the release application routines and result predicates at both `-O0` and `-O2`. All 39,348 inner sequences of length 2 through 8 over codes 0, 104 and −99 in the four modes matched. The 1,333 outer cases include both applied flags for each non-Batch code from −400 to 257 and 17 other Batch outcomes. Some synthetic flags deliberately disagree with the usual return-code convention. The comparison covers the verdict, final marker, number of inner attempts and whether the batch merged. Disabling atomic abort changed 9,830 rows.
+
+This comparison substitutes a small view and controlled inner results. It does not run production storage or the real inner transactors. The admission, role, cost and execution proofs establish separate properties. A complete implementation proof still needs to connect them to the same serialized transaction, validated signatures, real fees, mutations, metadata, rollback and ledger commitment.

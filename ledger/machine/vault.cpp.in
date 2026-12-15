@@ -1,0 +1,79 @@
+// Scalar projections. No containers, crypto or decimal representation in the ABI.
+#include <cstdint>
+#include <chrono>
+#include <optional>
+#include <utility>
+using U = std::uint32_t;
+using W = std::uint64_t;
+using H = std::uint16_t;
+using B = std::uint8_t;
+struct Ignore {template<class T> Ignore operator<<(T const&) const {return {};}};
+#define XRPL_ASSERT(...) ((void)0)
+#define JLOG(...) Ignore{}
+struct NetClock { using duration = U; using time_point = U; };
+struct ReadView { U now; U parentCloseTime() const {return now;} };
+@constants@
+@expiry@
+#pragma clang attribute push(__attribute__((always_inline)),apply_to=function)
+@expired@
+@gap@
+@phase@
+struct Asset {
+    bool xrp;
+    bool native() const {return xrp;}
+};
+struct Vault {
+    Asset asset;
+    W assetsTotal,assetsAvailable;
+    bool shareMPTID;
+};
+struct Share {
+    bool equal;
+    bool getMptID() const {return equal;}
+};
+struct Shares { Share share; W sharesTotal; };
+constexpr W kZero=0;
+constexpr int sfAccount=0;
+struct Tx {
+    bool sender, nominal, actual;
+    bool operator[](int) const {return sender;}
+    bool getFeePayerID() const {return nominal;}
+};
+struct Fee { W charged; W drops() const {return charged;} };
+std::optional<bool> feePayerAccountRoot(ReadView, Tx tx) {return tx.actual;}
+struct Delta { W delta; };
+std::optional<Delta> correct(bool present,bool native,bool fix340Enabled,bool sender,
+                             bool nominal,bool paid,W value,W charge) {
+    ReadView view{};
+    Tx tx{sender,nominal,paid};
+    Fee fee{charge};
+    bool id=true;
+    Vault afterVault_[1]={{{native},0,0,false}};
+    auto deltaAssets=[&](bool)->std::optional<Delta> {
+        if(present) return Delta{value};
+        return std::nullopt;
+    };
+@correct@
+}
+#pragma clang attribute pop
+extern "C" W vault_gap(U sub,U red) {return isValidClosedEndedGap(sub,red);}
+extern "C" W vault_expired(U now,bool has,U bound,bool inclusive) {
+    return hasExpired({now},has ? std::optional{bound} : std::nullopt,
+        inclusive ? ExpiryComparison::Inclusive : ExpiryComparison::Exclusive);
+}
+extern "C" W vault_phase(U now,bool hasKind,B kind,bool hasSub,U sub,bool hasRed,U red) {
+    return std::to_underlying(getVaultPhase({now},hasKind?std::optional{kind}:std::nullopt,
+        hasSub?std::optional{sub}:std::nullopt,hasRed?std::optional{red}:std::nullopt));
+}
+extern "C" W vault_present(bool present,bool native,bool fix,bool sender,bool nominal,bool paid,W value,W charge) {
+    return correct(present,native,fix,sender,nominal,paid,value,charge).has_value();
+}
+extern "C" W vault_delta(bool present,bool native,bool fix,bool sender,bool nominal,bool paid,W value,W charge) {
+    return correct(present,native,fix,sender,nominal,paid,value,charge).value_or(Delta{}).delta;
+}
+// Delete branch with one candidate for the matching prior issuance.
+extern "C" W vault_remove(H txnType,bool enforce,bool found,W issued,W total,W available) {
+    Vault beforeVault_[1]={{{false},total,available,true}};
+    Shares beforeMPTs_[1]={{{found},issued}};
+@remove@
+}

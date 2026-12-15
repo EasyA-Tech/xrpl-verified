@@ -1,0 +1,100 @@
+// The C++ decision code is inserted verbatim by operator_apply.py.
+// All observations are explicit scalar inputs. See Operator.md.
+#include <xrpl/protocol/TER.h>
+#include <algorithm>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <stdexcept>
+#include <tuple>
+using namespace xrpl;
+namespace adapter {
+using U=std::uint64_t;
+using I=std::int64_t;
+using W=std::uint32_t;
+using XRPAmount=I;
+using TxMeta=int;
+enum class InvariantScope {Full,ProtocolOnly};
+namespace beast {constexpr I kZero=0;}
+template<class T> void Throw(char const*){__builtin_trap();}
+struct Sink {
+    Sink trace()const{return {};}
+    explicit operator bool()const{return false;}
+    template<class T> Sink operator<<(T const&)const{return {};}
+};
+#define transToken(x) 0
+#define JLOG(...) Sink{}
+#undef XRPL_ASSERT
+#define XRPL_ASSERT(...)
+/*@flags*/
+/*@cap*/
+/*@result*/
+constexpr int sfFee=0;
+struct Tx{
+    I fee;
+    Tx getFieldAmount(int)const{return *this;}
+    I xrp()const{return fee;}
+};
+struct Outcome {bool metaDataTooLarge;std::optional<int> metadata;};
+struct Context{
+    W observations;
+    W items;
+    TER preclaimResult;
+    TER local;
+    Tx tx;
+    I spendable;
+    int attempts=0;
+    int mode=1;
+    I staged=0;
+    bool test(unsigned i)const{return (observations>>i)&1;}
+    W size()const{return items;}
+    bool open()const{return test(0);}
+    ApplyFlags flags()const{return static_cast<ApplyFlags>(observations);}
+    void discard(){staged=0;mode=0;}
+    void destroyXRP(I fee){staged+=fee;}
+    Outcome apply(TER){
+        ++attempts;
+        if(test(attempts==1?6:7))return {true,{}};
+        return {false,test(11)?std::optional<int>(attempts):std::nullopt};
+    }
+};
+struct Transactor{
+    Context ctx_;
+    Sink j_;
+    Context& view(){return ctx_;}
+    TER apply(){return ctx_.local;}
+    TER checkInvariants(TER result,I,InvariantScope scope){
+        if(scope==InvariantScope::ProtocolOnly)
+            return ctx_.test(8)?TER(tefINVARIANT_FAILED):result;
+        if(ctx_.test(3))return tefINVARIANT_FAILED;
+        if(ctx_.test(2))return tecINVARIANT_FAILED;
+        return result;
+    }
+    std::tuple<TER,I,bool> processPersistentChanges(TER result,I fee){
+        ctx_.discard();
+        ctx_.mode=2;
+        if(ctx_.test(10))return {tefINTERNAL,0,false};
+        return {result,std::min(fee,ctx_.spendable),isTecClaim(result)};
+    }
+    std::pair<TER,I> reset(I fee){
+        ctx_.discard();
+        ctx_.mode=3;
+        if(ctx_.test(9))return {tefINTERNAL,0};
+        return {tesSUCCESS,std::min(fee,ctx_.spendable)};
+    }
+    std::pair<TER,I> resetToFeeClaim(TER,I);
+    ApplyResult operator()(){
+/*@apply*/
+    }
+};
+/*@reset*/
+#define OUT(name,expr) extern "C" I name(W flags,W size,int pre,int local,U amount,U limit){ \
+    Transactor t{{flags,size,TER::fromInt(pre),TER::fromInt(local),{I(amount>>1)},I(limit>>1)},{}}; \
+    auto r=t(); return (expr); }
+OUT(final_code,TERtoInt(r.ter))
+OUT(applied,r.applied)
+OUT(attempts,t.ctx_.attempts)
+OUT(burn,r.applied?t.ctx_.staged:0)
+OUT(kind,r.applied?t.ctx_.mode:0)
+OUT(metadata,r.metadata.value_or(0))
+}

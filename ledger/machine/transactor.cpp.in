@@ -1,0 +1,206 @@
+// Scalar field observations for unchanged XRP Ledger decision bodies.
+// All identity tokens stand for roles. See Transactor.md for the input map.
+#include <xrpl/protocol/TER.h>
+#include <xrpl/protocol/SeqProxy.h>
+#include <algorithm>
+#include <cstdint>
+#include <optional>
+using namespace xrpl;
+namespace adapter {
+using U = std::uint64_t;
+using I = std::int64_t;
+using W = std::uint32_t;
+using AccountID = W;
+using UInt256 = W;
+using XRPAmount = I;
+using FlagValue = W;
+namespace beast {using Journal = int; constexpr I kZero = 0;}
+struct Sink {template<class T> Sink& operator<<(T const&) {return *this;}};
+#define JLOG(...) Sink{}
+#undef XRPL_ASSERT
+#define XRPL_ASSERT(...)
+#undef UNREACHABLE
+#define UNREACHABLE(...)
+int toBase58(AccountID){return 0;}
+struct Label {};
+Label to_string(AccountID){return {};}
+Label operator+(char const*,Label){return {};}
+constexpr bool bit(U w, unsigned i){return (w>>i)&1;}
+enum Field {sfAccount,sfTicketSequence,sfSequence,sfOwnerNode,sfTicketCount,
+    sfAccountTxnID,sfLastLedgerSequence,sfProposedTransaction,sfFee,kBalance,
+    kFeeAmount,sfSponsor,sfSponsorFlags,sfSponsorSignature,sfDelegate};
+struct MaxFee {};
+inline constexpr MaxFee sfMaxFee{};
+struct OptionalField { Field f; };
+OptionalField operator~(Field f){return {f};}
+using SF_AMOUNT=Field;
+inline constexpr Field sfBalance=kBalance, sfFeeAmount=kFeeAmount;
+struct Amount {I n; I xrp()const{return n;}};
+struct Keylet {Field kind; W key;};
+namespace keylet {
+Keylet account(AccountID a){return {sfAccount,a};}
+Keylet ticket(AccountID, SeqProxy t){return {sfTicketSequence,t.value()};}
+Keylet ticket(UInt256 id){return {sfTicketSequence,id};}
+Keylet txProposal(AccountID, W n){return {sfProposedTransaction,n};}
+Keylet sponsorship(AccountID,AccountID initiator){return {sfFeeAmount,initiator+3};}
+int ownerDir(AccountID){return 0;}
+}
+/*@flags*/
+/*@definitions*/
+struct STTx {
+    U w; W seq=0,ticket=0,last=0,flags=0; I fee=0;
+    SeqProxy getSeqProxy()const;
+    AccountID getInitiator()const;
+    AccountID getFeePayerID()const;
+    AccountID getAccountID(Field f)const{return f==sfAccount?1:f==sfDelegate?2:3;}
+    W getFieldU32(Field f)const{return f==sfSequence?seq:f==sfSponsorFlags?flags:last;}
+    W getFieldH256(Field)const{return 1;}
+    W getTransactionID()const{return 0;}
+    bool isFieldPresent(Field f)const{
+        return bit(w,f==sfTicketSequence?1:f==sfAccountTxnID?6:f==sfLastLedgerSequence?8:
+                     f==sfSponsor?12:f==sfDelegate?13:19);
+    }
+    std::optional<W> at(OptionalField)const{
+        if(bit(w,1))return ticket;
+        return std::nullopt;
+    }
+    AccountID at(Field f)const{return getAccountID(f);}
+    Amount operator[](Field)const{return {fee};}
+};
+struct Count {
+    W* n;bool present;
+    explicit operator bool()const{return present;}
+    W operator*()const{return *n;}
+    void operator=(W x){*n=x;}
+};
+struct SLE {
+    using pointer=SLE*;
+    U w;W seq=0,count=0;bool hasCount=false,hasBalance=false;I balance=0,cap=0;
+    W operator[](Field)const{return seq;}
+    Count operator[](OptionalField){return {&count,hasCount};}
+    void setFieldU32(Field,W n){seq=n;}
+    W getFieldH256(Field)const{return bit(w,7);}
+    bool getFieldObject(Field)const{return bit(w,5);}
+    void makeFieldAbsent(Field f){
+        if(f==sfTicketCount){hasCount=false;count=0;}
+        else {hasBalance=false;balance=0;}
+    }
+    bool isFieldPresent(Field)const{return hasBalance;}
+    bool isFieldPresent(MaxFee)const{return bit(w,17);}
+    Amount getFieldAmount(Field)const{return {balance};}
+    Amount getFieldAmount(MaxFee)const{return {cap};}
+    void setFieldAmount(Field,I n){hasBalance=true;balance=n;}
+};
+constexpr int featureCosign=1;
+struct Rules {U w;bool enabled(int)const{return bit(w,3);}};
+struct ReadView {
+    U w; SLE account,ticket; W ledger=0; int cleanupCode=0; I reserve=0;
+    bool erased=false,owner=false,cleanup=false,removed=false,updated=false;
+    SLE const* read(Keylet k)const{
+        if(k.kind==sfProposedTransaction)return bit(w,4)?&ticket:nullptr;
+        return bit(w,0)?&account:nullptr;
+    }
+    bool exists(Keylet k)const{return k.kind==sfFeeAmount?bit(w,14):bit(w,2);}
+    Rules rules()const{return {w};}
+    W seq()const{return ledger;}
+    bool txExists(W)const{return bit(w,9);}
+    SLE* peek(Keylet k){
+        if(k.kind==sfProposedTransaction)return bit(w,4)?&ticket:nullptr;
+        if(k.kind==sfTicketSequence)return bit(w,2)?&ticket:nullptr;
+        return bit(w,0)?&account:nullptr;
+    }
+    bool open()const{return bit(w,18);}
+    bool dirRemove(int,U,W,bool){removed=bit(w,10);return removed;}
+    void erase(SLE*){erased=true;}
+    void update(SLE*){updated=true;}
+};
+using ApplyView=ReadView;
+void decreaseOwnerCountForObject(ApplyView& v,SLE*,SLE*,int,int){v.owner=true;}
+I accountReserve(ApplyView& v,SLE*,int){return v.reserve;}
+struct PreclaimContext {STTx tx; ReadView& view; int j=0;};
+struct Transactor {
+    PreclaimContext ctx_; AccountID accountID_=1; int j_=0;
+    ApplyView& view(){return ctx_.view;}
+    static FeePayer getFeePayer(ReadView const&,STTx const&);
+    static NotTEC checkSeqProxy(ReadView const&,STTx const&,int);
+    static NotTEC checkPriorTxAndLastLedger(PreclaimContext const&);
+    static TER ticketDelete(ApplyView&,AccountID const&,UInt256 const&,int);
+    TER consumeSeqProxy(SLE::pointer const&);
+    TER payFee();
+};
+#pragma clang attribute push (__attribute__((always_inline)), apply_to = function)
+/*@proxy*/
+/*@initiator*/
+/*@fee_sponsor*/
+namespace proposal {
+bool payloadMatches(bool equal,STTx const&){return equal;}
+TER deleteProposal(ApplyView& v,SLE*,int){v.cleanup=true;return TER::fromInt(v.cleanupCode);}
+/*@reserved*/
+}
+/*@payer*/
+/*@apply*/
+#pragma clang attribute pop
+extern "C" W seq_value(U w,W seq,W ticket){return STTx{w,seq,ticket}.getSeqProxy().value();}
+extern "C" bool seq_ticket(U w,W seq,W ticket){return STTx{w,seq,ticket}.getSeqProxy().isTicket();}
+extern "C" int check_seq(U w,W seq,W ticket,W acct){
+    ReadView v{w,{w,acct},{w,ticket}};
+    return TERtoInt(Transactor::checkSeqProxy(v,{w,seq,ticket},0));
+}
+extern "C" int check_prior(U w,W ledger,W last){
+    ReadView v{w,{w},{w},ledger};
+    return TERtoInt(Transactor::checkPriorTxAndLastLedger({{w,0,0,last},v}));
+}
+template<unsigned n> inline __attribute__((always_inline)) I consume(
+    U w,W seq,W ticket,W acct,W count,int cleanup){
+    ReadView v{w,{w,acct,count,bit(w,11)},{w,ticket},0,cleanup};
+    Transactor actor{{{w,seq,ticket},v}};
+    int code=TERtoInt(actor.consumeSeqProxy(&v.account));
+    if constexpr(n==0)return code;
+    if constexpr(n==1)return static_cast<int>(v.account.seq);
+    if constexpr(n==2)return static_cast<int>(v.account.count);
+    if constexpr(n==3)return v.account.hasCount;
+    if constexpr(n==4)return v.erased;
+    if constexpr(n==5)return v.cleanup;
+    if constexpr(n==6)return v.owner;
+    if constexpr(n==7)return v.removed;
+}
+#define CONSUME(name,n) extern "C" I name(U w,W seq,W ticket,W acct,W count,int cleanup){ \
+    return consume<n>(w,seq,ticket,acct,count,cleanup);}
+CONSUME(consume_code,0)
+CONSUME(consume_seq,1)
+CONSUME(consume_count,2)
+CONSUME(consume_present,3)
+CONSUME(consume_erase,4)
+CONSUME(consume_cleanup,5)
+CONSUME(consume_owner,6)
+CONSUME(consume_dir,7)
+template<unsigned n> inline __attribute__((always_inline)) I debit(
+    U w,W flags,I balance,I fee,I reserve,I cap){
+    // The observation at bit 15 describes availability of the selected payer.
+    ReadView v{bit(w,15)?(w|1):(w&~U(1)),{w,0,0,false,bit(w,16),balance,cap},{w},0,0,reserve};
+    Transactor actor{{{w,0,0,0,flags,fee},v}};
+    auto const payer=Transactor::getFeePayer(v,actor.ctx_.tx);
+    if constexpr(n==0)return payer.id;
+    if constexpr(n==1)return actor.ctx_.tx.getFeePayerID();
+    if constexpr(n==2)return static_cast<int>(payer.type);
+    if constexpr(n==3)return payer.keylet.key;
+    if constexpr(n==4)return payer.balanceField==sfFeeAmount;
+    int code=TERtoInt(actor.payFee());
+    if constexpr(n==5)return code;
+    if constexpr(n==6)return v.account.balance;
+    if constexpr(n==7)return v.account.hasBalance;
+    if constexpr(n==8)return v.updated;
+}
+#define PAYER(name,n) extern "C" I name(U w,W flags){return debit<n>(w,flags,0,0,0,0);}
+PAYER(payer_id,0)
+PAYER(tx_payer,1)
+PAYER(payer_type,2)
+PAYER(payer_key,3)
+PAYER(payer_field,4)
+#define FEE(name,n) extern "C" I name(U w,W flags,I balance,I fee,I reserve,I cap){ \
+    return debit<n>(w,flags,balance,fee,reserve,cap);}
+FEE(fee_code,5)
+FEE(fee_balance,6)
+FEE(fee_present,7)
+FEE(fee_update,8)
+}

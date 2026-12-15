@@ -1,0 +1,56 @@
+{
+  "elf_sha256": "98d0b05d13eb1405fe4fef7555df0979a6add34b45564948ca0c554edb459036",
+  "z3": "4.13.4",
+  "functions": {
+    "channel_after": {
+      "start": "0x11000",
+      "instructions": 2,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "channel_add": {
+      "start": "0x11008",
+      "instructions": 14,
+      "terminal_guards": 3,
+      "query_result": "unsat"
+    },
+    "channel_expired": {
+      "start": "0x11040",
+      "instructions": 9,
+      "terminal_guards": 3,
+      "query_result": "unsat"
+    },
+    "channel_end": {
+      "start": "0x11064",
+      "instructions": 20,
+      "terminal_guards": 7,
+      "query_result": "unsat"
+    },
+    "channel_fund": {
+      "start": "0x110b4",
+      "instructions": 33,
+      "terminal_guards": 5,
+      "query_result": "unsat"
+    },
+    "channel_schedule": {
+      "start": "0x11138",
+      "instructions": 28,
+      "terminal_guards": 5,
+      "query_result": "unsat"
+    }
+  },
+  "negative_controls": {
+    "channel_expired": {
+      "pc": "0x1105c",
+      "original": "0x154513",
+      "modified": "0x54513",
+      "query_result": "sat"
+    },
+    "channel_fund": {
+      "pc": "0x110dc",
+      "original": "0x8b00513",
+      "modified": "0x8c00513",
+      "query_result": "sat"
+    }
+  }
+}

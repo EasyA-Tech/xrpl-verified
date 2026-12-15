@@ -1,0 +1,485 @@
+// Synthetic observations for proposal-specific release bodies. See ProposalNative.md.
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <expected>
+#include <iostream>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace xrpl {
+using TER = int;
+using NotTEC = int;
+using TxType = unsigned;
+using FlagValue = std::uint32_t;
+using AccountID = unsigned;
+using uint256 = std::uint64_t; // opaque identifiers, only equality and zero tested
+using U32 = std::uint32_t;
+using U64 = std::uint64_t;
+using Opt = std::optional<U32>;
+using Slice = std::vector<unsigned>;
+@@ter@@
+@@success@@
+@@kinds@@
+@@flags@@
+constexpr unsigned TapDryRun = 1, TapProposal = 2;
+constexpr int ltTRANSACTION_PROPOSAL = 1;
+
+[[noreturn]] void invalid() { throw std::logic_error("unexpected adapter operation"); }
+#define UNREACHABLE(msg) invalid()
+#define XRPL_ASSERT(x,msg) do { if (!(x)) invalid(); } while (0)
+#define JLOG(x) (x)
+template<class T, class U> T safeCast(U n) { return static_cast<T>(n); }
+struct Sink { template<class T> Sink& operator<<(T const&) { return *this; } };
+namespace beast {
+constexpr uint256 kZero = 0;
+struct Journal { Sink debug() const { return {}; } Sink fatal() const { return {}; } };
+}
+int transToken(int x) { return x; }
+int transHuman(int x) { return x; }
+struct Registry {
+    Registry const& get() const { return *this; }
+    beast::Journal getJournal(char const*) const { return {}; }
+};
+
+struct SeqProxy {
+    bool ticket;
+    U32 seq;
+    static SeqProxy rawTicket(U32 n) { return {true,n}; }
+    static SeqProxy rawSequence(U32 n) { return {false,n}; }
+    bool isTicket() const { return ticket; }
+    U32 value() const { return seq; }
+};
+struct Keylet {
+    int type;
+    uint256 key;
+    bool operator==(Keylet const&) const = default;
+};
+namespace keylet {
+Keylet account(AccountID a) { return {2,a}; }
+Keylet signerList(AccountID a) { return {3,a}; }
+Keylet ownerDir(AccountID a) { return {4,a}; }
+Keylet ticket(AccountID a, SeqProxy p) {
+    if (!p.isTicket()) invalid();
+    return {5,(U64{a}<<32) | p.value()};
+}
+Keylet txProposal(uint256 id) { return {ltTRANSACTION_PROPOSAL,id}; }
+Keylet txProposal(AccountID a, U32 n) { return txProposal((U64{a}<<32) | n); }
+}
+AccountID describeOwnerDir(AccountID a) { return a; }
+
+enum Field { sfTxnSignature, sfSigners, sfBatchSigners, sfCounterpartySignature,
+    sfSponsorSignature, sfSigningPubKey, sfRawTransactions, sfTransactionType, sfFlags,
+    sfSequence, sfTicketSequence, sfLastLedgerSequence, sfAccount, sfDelegate,
+    sfProposedTransaction, sfOwner };
+enum class Maybe { Kind, Delegate, Ticket };
+Maybe operator~(Field f) {
+    if (f == sfTransactionType) return Maybe::Kind;
+    if (f == sfTicketSequence) return Maybe::Ticket;
+    if (f == sfDelegate) return Maybe::Delegate;
+    invalid();
+}
+struct Exp {} constexpr sfExpiration{};
+struct OptionalExp {};
+OptionalExp operator~(Exp) { return {}; }
+struct ProposalID {} constexpr sfProposalID{};
+struct Node {} constexpr sfOwnerNode{};
+
+struct Serializer {
+    Slice bytes;
+    Slice getData() const { return bytes; }
+    void add(unsigned n, U64 v) {
+        for (unsigned i=n; i>0; --i) bytes.push_back(((i>8) ? 0 : v >> (8*(i-1))) & 255);
+    }
+};
+struct STObject;
+using STArray = std::vector<STObject>;
+struct STObject {
+    Opt kind,flags,delegate,ticket,last,tag;
+    std::optional<Slice> pub;
+    U32 account = 0,sequence = 0,mask = 0;
+    STArray inner;
+    bool isFieldPresent(Field f) const {
+        switch (f) {
+            case sfTransactionType: return kind.has_value();
+            case sfFlags: return flags.has_value();
+            case sfRawTransactions: return !inner.empty();
+            case sfSigningPubKey: return pub.has_value();
+            case sfTicketSequence: return ticket.has_value();
+            case sfLastLedgerSequence: return last.has_value();
+            case sfDelegate: return delegate.has_value();
+            default:
+                if (f > sfSponsorSignature) invalid();
+                return mask & (1u << f);
+        }
+    }
+    U32 getFieldU16(Field f) const { if (f != sfTransactionType) invalid(); return kind.value(); }
+    U32 getFieldU32(Field f) const {
+        switch (f) {
+            case sfSequence: return sequence;
+            case sfTicketSequence: return ticket.value();
+            case sfFlags: return flags.value();
+            case sfLastLedgerSequence: return last.value();
+            default: invalid();
+        }
+    }
+    AccountID getAccountID(Field f) const {
+        if (f == sfAccount) return account;
+        if (f == sfDelegate) return delegate.value();
+        invalid();
+    }
+    STArray const& getFieldArray(Field f) const {
+        if (f != sfRawTransactions) invalid();
+        return inner;
+    }
+    Slice getFieldVL(Field f) const { if (f != sfSigningPubKey) invalid(); return pub.value(); }
+    void setFieldVL(Field f, Slice v) { if (f != sfSigningPubKey) invalid(); pub = v; }
+    Opt operator[](Maybe f) const {
+        if (f == Maybe::Kind) return kind;
+        if (f == Maybe::Delegate) return delegate;
+        if (f == Maybe::Ticket) return ticket;
+        invalid();
+    }
+    // Narrow projection for the P cases. Canonical field order and big-endian values.
+    // The seven signature fields are omitted by this adapter.
+    void addWithoutSigningFields(Serializer& s) const {
+        if (!inner.empty()) invalid();
+        s.add(1,0x12); s.add(2,kind.value());
+        if (flags) { s.add(1,0x22); s.add(4,*flags); }
+        if (tag) { s.add(1,0x23); s.add(4,*tag); }
+        s.add(1,0x24); s.add(4,sequence);
+        if (last) { s.add(2,0x201b); s.add(4,*last); }
+        if (ticket) { s.add(2,0x2029); s.add(4,*ticket); }
+        if (pub) {
+            s.add(1,0x73); s.add(1,pub->size());
+            for (auto b : *pub) s.add(1,b);
+        }
+        s.add(2,0x8114); s.add(20,account);
+        if (delegate) { s.add(2,0x8c14); s.add(20,*delegate); }
+    }
+};
+@@pseudo@@
+
+unsigned inspected;
+bool localOK;
+struct STTx : STObject {
+    STObject child;
+    uint256 id = 0;
+    Opt expiration;
+    STTx() = default;
+    explicit STTx(STObject const& t) : STObject(t) {
+        if (inspected == 3) throw std::runtime_error("construction observation");
+    }
+    using STObject::operator[];
+    AccountID operator[](Field f) const { return getAccountID(f); }
+    U32 operator[](Exp) const { return expiration.value(); }
+    Opt operator[](OptionalExp) const { return expiration; }
+    uint256 operator[](ProposalID) const { return id; }
+    STObject const& getFieldObject(Field f) const {
+        if (f != sfProposedTransaction) invalid();
+        return child;
+    }
+    Opt at(Maybe f) const { return (*this)[f]; }
+    SeqProxy getSeqProxy() const;
+};
+@@seq@@
+struct SLE {
+    using pointer = std::shared_ptr<SLE>;
+    Keylet k;
+    AccountID owner = 0, sponsor = 0;
+    U64 page = 0;
+    Opt expiration;
+    unsigned signers = 0;
+    bool pseudo = false;
+    STObject tx;
+    explicit SLE(Keylet p) : k(p) {}
+    uint256 key() const { return k.key; }
+    int getType() const { return k.type; }
+    void setAccountID(Field f, AccountID a) { if (f != sfOwner) invalid(); owner = a; }
+    AccountID getAccountID(Field f) const { if (f != sfOwner) invalid(); return owner; }
+    void setFieldObject(Field f, STObject const& t) { if (f != sfProposedTransaction) invalid(); tx = t; }
+    STObject const& getFieldObject(Field f) const { if (f != sfProposedTransaction) invalid(); return tx; }
+    void setFieldU32(Exp, U32 v) { expiration = v; }
+    void setFieldU64(Node, U64 p) { page = p; }
+    Opt operator[](OptionalExp) const { return expiration; }
+    U64 operator[](Node) const { return page; }
+};
+using Row = SLE::pointer;
+struct NetClock {
+    using duration = std::chrono::duration<U32>;
+    using time_point = std::chrono::time_point<NetClock>;
+};
+struct ReadView {
+    Row row;
+    AccountID proposer = 0;
+    AccountID target = 0, delegate = 0;
+    unsigned tState = 0, tList = 0, dList = 0;
+    bool delegated = false, ticket = false, duplicate = false, found = false, existsRow = false;
+    TER grant = 0;
+    U32 seq() const { return 200; }
+    NetClock::time_point parentCloseTime() const { return NetClock::time_point{NetClock::duration{100}}; }
+    Row read(Keylet k) const {
+        if (k.type == ltTRANSACTION_PROPOSAL) return row && row->key() == k.key ? row : nullptr;
+        if (k == keylet::account(target)) {
+            if (!tState) return nullptr;
+            auto r = std::make_shared<SLE>(k);
+            r->pseudo = tState == 2;
+            return r;
+        }
+        if (k == keylet::signerList(target) || k == keylet::signerList(delegate)) {
+            auto state = k == keylet::signerList(target) ? tList : dList;
+            if (!state) return nullptr;
+            auto r = std::make_shared<SLE>(k);
+            r->signers = state;
+            r->owner = proposer;
+            return r;
+        }
+        invalid();
+    }
+    bool exists(Keylet k) const {
+        if (k.type == 5) return k == keylet::ticket(target, SeqProxy::rawTicket(42)) && ticket;
+        if (k.type == ltTRANSACTION_PROPOSAL) {
+            if (row) return existsRow && row->key() == k.key;
+            return duplicate && k == keylet::txProposal(target,42);
+        }
+        if (k == keylet::account(delegate)) return delegated;
+        invalid();
+    }
+};
+@@expiryDecl@@
+@@expired@@
+bool isPseudoAccount(Row r) { return r->pseudo; }
+struct SignerEntries {
+    struct Signer { AccountID account; };
+    static std::expected<std::vector<Signer>,TER> deserialize(SLE const& r, beast::Journal, char const*) {
+        switch (r.signers) {
+            case 1: return std::vector<Signer>{{300},{400}};
+            case 2: return std::vector<Signer>{{300},{r.owner}};
+            case 3: return std::unexpected(temMALFORMED);
+            case 4: throw std::runtime_error("signer observation");
+            default: invalid();
+        }
+    }
+};
+struct ApplyView : ReadView {
+    Opt page;
+    AccountID sponsor = 0;
+    bool removed = false;
+    TER reserve = 0;
+    int delta = 0;
+    Row peek(Keylet k) const {
+        if (k.type == ltTRANSACTION_PROPOSAL) return read(k);
+        if (k != keylet::account(proposer)) invalid();
+        return found ? std::make_shared<SLE>(k) : nullptr;
+    }
+    void insert(Row r) { if (row) invalid(); row = r; }
+    void erase(Row r) { if (r != row) invalid(); row.reset(); }
+    bool dirRemove(Keylet k, U64 p, uint256 id, bool keep) {
+        if (k != keylet::ownerDir(row->owner) || p != row->page || id != row->key() || !keep) invalid();
+        return removed;
+    }
+    Opt dirInsert(Keylet k, Keylet object, AccountID owner) {
+        if (k != keylet::ownerDir(owner) || row->k != object || row->owner != owner) invalid();
+        return page;
+    }
+};
+struct Adjustment { int ownerCountDelta; };
+TER checkReserve(ApplyView& v, Row r, int pre, Adjustment d, beast::Journal) {
+    if (r->k != keylet::account(v.proposer) || pre != 500 || d.ownerCountDelta < 1) invalid();
+    return v.reserve;
+}
+void increaseOwnerCount(ApplyView& v, Row r, unsigned n, beast::Journal) {
+    if (r->k != keylet::account(v.proposer)) invalid();
+    v.delta += int(n);
+}
+void decreaseOwnerCountForObject(ApplyView& v, Row r, Row obj, unsigned n, beast::Journal) {
+    if (r->k != keylet::account(v.proposer) || obj != v.row) invalid();
+    v.delta -= int(n);
+}
+void addSponsorToLedgerEntry(ApplyView& v, Row r) {
+    if (v.row != r) invalid();
+    r->sponsor = v.sponsor;
+}
+struct PreflightContext { STTx const& tx; beast::Journal j{}; Registry registry{}; int rules = 0; };
+struct PreclaimContext { STTx const& tx; ReadView const& view; beast::Journal j{}; };
+struct ApplyContext {
+    STTx const& tx;
+    ApplyView& v;
+    Registry registry{};
+    beast::Journal journal{};
+    ApplyView& getApplyViewContext() { return v; }
+};
+struct Inner { TER ter; };
+Inner preflight(Registry, int, STTx const&, unsigned flags, beast::Journal) {
+    if (flags != (TapDryRun | TapProposal)) invalid();
+    if (inspected == 2) throw std::runtime_error("inner observation");
+    return {inspected == 1 ? int(temBAD_AMOUNT) : int(tesSUCCESS)};
+}
+bool passesLocalChecks(STTx const&, std::string&) { return localOK; }
+TER invokeCheckPermission(ReadView const& v, STTx const&) { return v.grant; }
+
+namespace proposal {
+@@header@@
+@@helpers@@
+}
+struct TransactionProposalCreate {
+    ApplyContext& ctx_;
+    AccountID accountID_;
+    int preFeeBalance_ = 500;
+    ApplyView& view() { return ctx_.v; }
+    static NotTEC preflight(PreflightContext const&);
+    static TER preclaim(PreclaimContext const&);
+    TER doApply();
+};
+struct TransactionProposalCancel {
+    ApplyContext& ctx_;
+    ApplyView& view() { return ctx_.v; }
+    static NotTEC preflight(PreflightContext const&);
+    static TER preclaim(PreclaimContext const&);
+    TER doApply();
+};
+@@create@@
+@@cancel@@
+
+Opt fromCode(U64 n) { return n ? Opt(U32(n-1)) : std::nullopt; }
+U64 toCode(Opt n) { return n ? U64(*n)+1 : 0; }
+STObject readTx() {
+    STObject t;
+    U64 kind,flags,in,ticket,last,pub,tag,delegate;
+    if (!(std::cin >> kind >> flags >> in >> t.account >> delegate >> t.sequence
+                   >> ticket >> last >> pub >> t.mask >> tag)) invalid();
+    t.kind = fromCode(kind);
+    t.flags = fromCode(flags);
+    if (delegate) t.delegate = delegate;
+    t.ticket = fromCode(ticket);
+    t.last = fromCode(last);
+    t.tag = fromCode(tag);
+    if (pub) t.pub = pub == 1 ? Slice{} : Slice{3,4,5};
+    if (in) {
+        t.inner.resize(2);
+        t.inner[0].kind = 0;
+        t.inner[1].kind = fromCode(in-1);
+    }
+    return t;
+}
+void printRow(Row const& r) {
+    if (!r) { std::cout << " 0\n"; return; }
+    auto const& t = r->tx;
+    std::cout << " 1 " << r->owner << ' ' << toCode(r->expiration) << ' ' << r->page
+              << ' ' << r->sponsor << ' ' << toCode(t.kind) << ' ' << toCode(t.flags)
+              << ' ' << (t.inner.empty() ? 0 : 1 + toCode(t.inner.at(1).kind))
+              << ' ' << t.account << ' ' << t.delegate.value_or(0) << ' ' << t.sequence
+              << ' ' << toCode(t.ticket) << ' ' << toCode(t.last)
+              << ' ' << (!t.pub ? 0 : t.pub->empty() ? 1 : 2)
+              << ' ' << t.mask << ' ' << toCode(t.tag) << '\n';
+}
+
+void create(STTx& tx, ApplyView& v) {
+    U64 outer,expiration,page;
+    if (!(std::cin >> tx.account >> outer >> expiration >> inspected >> localOK
+                   >> v.tState >> v.tList >> v.grant >> v.delegated >> v.dList
+                   >> v.ticket >> v.duplicate >> v.found >> v.reserve >> page >> v.sponsor))
+        invalid();
+    tx.expiration = U32(expiration);
+    tx.ticket = fromCode(outer);
+    tx.sequence = outer ? 0 : 1;
+    tx.child = readTx();
+    v.target = tx.child.account;
+    v.delegate = tx.child.delegate.value_or(0);
+    v.proposer = tx.account;
+    v.page = fromCode(page);
+    TER f = TransactionProposalCreate::preflight({tx});
+    TER c = 999, a = 999;
+    if (f == 0) {
+        c = TransactionProposalCreate::preclaim({tx,v});
+        if (c == 0) {
+            ApplyContext ctx{tx,v};
+            a = TransactionProposalCreate{ctx,tx.account}.doApply();
+        }
+    }
+    auto const& t = tx.child;
+    std::cout << f << ' ' << c << ' ' << a << ' '
+              << proposal::isValidProposalTxnType(t) << ' ' << proposal::hasSignatureField(t)
+              << ' ' << proposal::hasEmptySigningPubKey(t) << ' '
+              << (t.kind ? proposal::proposalOwnerCount(t) : 999) << ' ' << v.delta;
+    if (a == 0 && (!v.row || v.row->k != keylet::txProposal(t.account,t.ticket.value()))) invalid();
+    printRow(a == 0 ? v.row : nullptr);
+}
+void cancel(STTx& tx, ApplyView& v, bool direct) {
+    bool present, right;
+    U64 exp;
+    AccountID sponsor;
+    if (!(std::cin >> tx.account >> tx.id >> present >> exp >> right
+                   >> v.existsRow >> v.removed >> v.found >> sponsor)) invalid();
+    auto t = readTx();
+    v.proposer = 40;
+    if (present) {
+        v.row = std::make_shared<SLE>(keylet::txProposal(tx.id));
+        if (!right) v.row->k.type = 22;
+        v.row->owner = v.proposer;
+        v.row->expiration = fromCode(exp);
+        v.row->page = 33;
+        v.row->sponsor = sponsor;
+        v.row->tx = t;
+    }
+    auto before = v.row ? std::make_shared<SLE>(*v.row) : nullptr;
+    TER f = 999, c = 999, a = 999;
+    if (direct) {
+        a = proposal::deleteProposal(v,v.row,{});
+    } else {
+        f = TransactionProposalCancel::preflight({tx});
+        if (f == 0) {
+            c = TransactionProposalCancel::preclaim({tx,v});
+            if (c == 0) {
+                ApplyContext ctx{tx,v};
+                a = TransactionProposalCancel{ctx}.doApply();
+            }
+        }
+    }
+    std::cout << f << ' ' << c << ' ' << a << ' '
+              << proposal::isTerminal(v,fromCode(exp),t) << ' ' << v.delta;
+    printRow(a == 0 ? v.row : before);
+}
+
+void printPayload(STObject t) {
+    t.setFieldVL(sfSigningPubKey,{});
+    Serializer s;
+    t.addWithoutSigningFields(s);
+    std::cout << ' ' << s.bytes.size();
+    for (auto b : s.bytes) std::cout << ' ' << b;
+}
+void payload(ApplyView& v) {
+    bool present;
+    if (!(std::cin >> present)) invalid();
+    auto left = readTx();
+    STTx right{readTx()};
+    if (present) {
+        v.row = std::make_shared<SLE>(keylet::txProposal(left.account,left.ticket.value()));
+        v.row->tx = left;
+    }
+    std::cout << proposal::payloadMatches(left,right) << ' '
+              << proposal::canConsumeTicket(v,right);
+    printPayload(left);
+    printPayload(right);
+    std::cout << '\n';
+}
+} // namespace xrpl
+
+int main() {
+    using namespace xrpl;
+    char mode;
+    while (std::cin >> mode) {
+        STTx tx;
+        ApplyView v;
+        inspected = 0;
+        if (mode == 'C') create(tx,v);
+        else if (mode == 'X' || mode == 'D') cancel(tx,v,mode=='D');
+        else if (mode == 'P') payload(v);
+        else invalid();
+    }
+}

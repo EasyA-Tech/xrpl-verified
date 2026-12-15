@@ -1,0 +1,150 @@
+// The release uses the same __uint128_t type in Number on non-MSVC platforms.
+#include <algorithm>
+#include <array>
+#include <compare>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <format>
+#include <memory>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <vector>
+#define XRPL_ASSERT(b,msg) do{if(!(b))std::abort();}while(false)
+#define XRPL_ASSERT_PARTS(b,where,msg) XRPL_ASSERT(b,msg)
+namespace boost {
+template<class T,class U>struct equality_comparable {};
+template<class T> struct totally_ordered {
+    friend bool operator>(T const& a,T const& b){return b<a;}
+    friend bool operator>=(T const& a,T const& b){return !(a<b);}
+    friend bool operator<=(T const& a,T const& b){return !(b<a);}
+};
+template<class T,class U=void> struct additive {};
+template<class T> struct additive<T,void> {
+    friend T operator+(T a,T const& b){return a+=b;}
+    friend T operator-(T a,T const& b){return a-=b;}
+};
+}
+namespace xrpl {
+namespace beast {struct Zero {};constexpr Zero kZero{};}
+template<class E> [[noreturn]] void Throw(std::string const& msg){throw E(msg);}
+[[noreturn]] void logicError(std::string const& msg){throw std::logic_error(msg);}
+}
+@@numberH@@
+@@number@@
+namespace xrpl {
+using I=std::int64_t;
+using U32=std::uint32_t;
+
+using N=std::uint64_t;
+@@cap@@
+@@math@@
+enum Feature {fixCleanup3_5_0};
+bool isFeatureEnabled(Feature,bool){return true;}
+namespace unit {struct dropTag{};}
+@@xrp@@
+@@mpt@@
+class IOUAmount;
+std::string to_string(IOUAmount const&);
+@@iouH@@
+struct Issue {bool xrp;};
+struct MPTIssue {};
+struct Asset {
+    bool integralFlag,xrp;
+    Asset(Issue x):integralFlag(x.xrp),xrp(x.xrp){}
+    Asset(MPTIssue):integralFlag(true),xrp(false){}
+    bool integral()const{return integralFlag;}
+    template<class A,class B>void visit(A,B)const{std::abort();}
+};
+bool isXRP(Issue a){return a.xrp;}
+bool isXRP(Asset a){return a.xrp;}
+Asset noIssue(){return Issue{false};}
+Asset xrpIssue(){return Issue{true};}
+Asset noMPT(){return MPTIssue{};}
+struct STAmount {
+    template<class... A>explicit STAmount(A...){std::abort();}
+@@constants@@
+};
+@@iou@@
+@@amounts@@
+@@casts@@
+@@swap@@
+void configure(unsigned s,unsigned r){
+    if(s>3||r>3)std::abort();
+    Number::setMantissaScale(MantissaRange::MantissaScale(s));
+    Number::setround(Number::RoundingMode(r));
+}
+
+
+struct Part {I m;int e;};
+struct Input {
+    unsigned group,op,s,r,ki,ko;
+    Part a,b,x;
+    std::uint16_t fee;
+    bool read(){
+        return bool(std::cin>>group>>op>>s>>r>>ki>>ko>>a.m>>a.e>>b.m>>b.e>>x.m>>x.e>>fee);
+    }
+};
+template<class T>T get(Part x){
+    if constexpr(std::is_same_v<T,IOUAmount>)return T(x.m,x.e);
+    else return T(x.m);
+}
+Part result(XRPAmount const& a){return {a.drops(),0};}
+Part result(MPTAmount const& a){return {a.value(),0};}
+Part result(IOUAmount const& a){return {a.mantissa(),a.exponent()};}
+
+template<class In,class Out>
+Part run(Input const& x){
+    auto const a=get<In>(x.a);
+    TAmounts<In,Out> const pool(a,get<Out>(x.b));
+    using M=Number::RoundingMode;
+    switch(x.op){
+        case 0:return result(swapAssetIn(pool,get<In>(x.x),x.fee));
+        case 1:return result(swapAssetOut(pool,get<Out>(x.x),x.fee));
+        case 2:return result(toAmount<In>(getAsset(a),Number(5)/20000*a,M::Upward));
+        case 3:return result(toAmount<In>(getAsset(a),a*Number{99,-2},M::Downward));
+        case 4:return result(toAmount<In>(getAsset(a),a*U32(x.x.m),M::Downward));
+    }
+    std::abort();
+}
+template<class In>Part choose(Input const& x){
+    switch(x.ko){
+        case 0:return run<In,XRPAmount>(x);
+        case 1:return run<In,MPTAmount>(x);
+        case 2:return run<In,IOUAmount>(x);
+    }
+    std::abort();
+}
+Part row(Input const& x){
+    switch(x.ki){
+        case 0:return choose<XRPAmount>(x);
+        case 1:return choose<MPTAmount>(x);
+        case 2:return choose<IOUAmount>(x);
+    }
+    std::abort();
+}
+void replay(){
+    Input x;
+    while(x.read()){
+        configure(x.s,x.r);
+        std::cout<<x.group;
+        try{
+            auto a=row(x);
+            std::cout<<' '<<a.m<<' '<<a.e;
+        }catch(std::runtime_error const&){std::cout<<" -1 0";}
+        if(Number::getround()!=Number::RoundingMode(x.r))std::abort();
+        std::cout<<'\n';
+    }
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);std::cin.tie(nullptr);
+    xrpl::replay();if(!std::cin.eof())return 1;
+}

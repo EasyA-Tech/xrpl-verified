@@ -1,0 +1,371 @@
+// Single-strand control and ranking fixture, with deterministic step replies.
+#include <algorithm>
+#include <array>
+#include <compare>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+namespace boost::container { template<class T>using flat_set=std::set<T>; }
+namespace xrpl {
+using U32=std::uint32_t;
+using N=std::uint64_t;
+using Opt=std::optional<N>;
+using UInt256=N;
+using uint256=N;
+using AccountID=N;
+using Keys=boost::container::flat_set<N>;
+#define JLOG(x) (x)
+// The fixture compares the fallback branches after diagnostic reports.
+#define UNREACHABLE(msg) ((void)0)
+[[noreturn]] void invalid(){std::abort();}
+namespace beast {
+constexpr N kZero=0;
+struct Journal {
+    Journal trace() const{return {};}
+    Journal fatal() const{return {};}
+    Journal warn() const{return {};}
+    template<class T>Journal operator<<(T const&)const{return {};}
+};
+}
+struct FlowException {};
+enum class DebtDirection {Issues,Redeems};
+enum Feature {featureMPTokensV2,fixCleanup3_5_0};
+struct Rules {bool on=false;bool enabled(Feature)const{return on;}};
+struct Number {
+    enum class RoundingMode {Downward};
+    N rounded=0,down=0;
+    bool above=false;
+    Number(N r,N d,bool a):rounded(r),down(d),above(a){}
+    Number(int n,int exp){if(n!=1||exp!=-9)invalid();}
+};
+bool downward=false;
+struct NumberRoundModeGuard {
+    explicit NumberRoundModeGuard(Number::RoundingMode){downward=true;}
+    ~NumberRoundModeGuard(){downward=false;}
+};
+struct Relative {
+    N numerator,denominator;
+    bool operator<(Number const&)const{return (__int128(numerator)*1000000000)<denominator;}
+};
+template<int K>struct Unit {
+    N n=0;
+    Unit(N x=0):n(x){}
+    explicit Unit(Number const& x):n(downward&&K!=2?x.down:x.rounded){}
+    bool operator>(Number const& x)const{return x.above;}
+    auto operator<=>(Unit const&)const=default;
+    Unit operator-(Unit const& b)const{if(b.n>n)invalid();return Unit(n-b.n);}
+    Relative operator/(Unit const& b)const{return {n,b.n};}
+};
+using XRPAmount=Unit<0>;
+using MPTAmount=Unit<1>;
+using IOUAmount=Unit<2>;
+template<class T>concept StepAmount=std::is_same_v<T,XRPAmount>||std::is_same_v<T,MPTAmount>
+                                    ||std::is_same_v<T,IOUAmount>;
+using EitherAmount=std::variant<XRPAmount,MPTAmount>;
+template<int K>std::string to_string(Unit<K> const& a){return std::to_string(a.n);}
+EitherAmount tagged(bool xrp,N x){
+    if(xrp)return XRPAmount(x);
+    return MPTAmount(x);
+}
+N units(EitherAmount const& a){return std::visit([](auto const& x){return x.n;},a);}
+
+struct Issue {N i;};
+struct STAmount {
+    N i;
+    static constexpr N kURateOne=(85ULL<<56)+1000000000000000ULL;
+    template<class I>bool holds()const;
+    template<class I>I get()const{return I{i};}
+};
+@@relative@@
+struct Quality { N value_; @@compare@@ };
+Quality composedQuality(Quality a,Quality b){
+    return Quality{a.value_==STAmount::kURateOne?b.value_:17*a.value_+b.value_};
+}
+struct Quote {
+    bool present=false,above=false,meets=false;
+    N center=0;
+};
+Quote quote;
+struct QualityFunction {
+    bool constant;
+    N tag;
+    void combine(QualityFunction const& rhs){tag=17*tag+rhs.tag;constant=constant&&rhs.constant;}
+    bool isConst()const{return constant;}
+    std::optional<Number> outFromAvgQ(Quality const& q)const{
+        if(!quote.present)return {};
+        auto const rounded=quote.center+tag%5+q.value_%3;
+        return Number{rounded,rounded-quote.above,quote.above};
+    }
+    template<class T>bool satisfiesAvgQ(Quality const&,T const&)const{return quote.meets;}
+};
+struct Auth {bool issue,xrp,base,current;};
+struct Prior {
+    bool present=false,expired=false;
+    N before=0,after=0;
+    std::array<Auth,2> auth{};
+};
+Prior prior;
+struct Field { N f; };
+constexpr Field sfExpiration{0},sfAccount{1},sfTakerGets{2},sfTakerPays{3};
+struct Expiration {};
+Expiration operator~(Field){return {};}
+struct Offer {
+    struct Value {
+        N f;
+        operator AccountID()const{return 7;}
+        operator STAmount()const{return STAmount{f-2};}
+        template<class I>bool holds()const{return prior.auth.at(f-2).issue;}
+        template<class I>I get()const{return I{f-2};}
+    };
+    bool operator[](Expiration)const{return prior.expired;}
+    Value operator[](Field k)const{return Value{k.f};}
+};
+namespace keylet {N offer(N i){return i;}}
+struct ReadView {
+    bool base=false,enabled=false;
+    Rules rules()const{return {enabled};}
+    std::optional<Offer> read(N k)const{
+        if(!base||k!=91)invalid();
+        if(prior.present)return Offer{};
+        return {};
+    }
+};
+bool hasExpired(ReadView const&,bool expired){return expired;}
+template<class I>bool STAmount::holds()const{return prior.auth.at(i).issue;}
+bool isXRP(STAmount const& a){return prior.auth.at(a.i).xrp;}
+N offerOwnerFunds(ReadView const& v,AccountID a,STAmount x,beast::Journal){
+    if(a!=7||x.i!=0)invalid();
+    return v.base?prior.before:prior.after;
+}
+bool checkLPTokenAuthorization(ReadView const& v,AccountID,Issue const& x){
+    auto const& a=prior.auth.at(x.i);
+    return v.base?a.base:a.current;
+}
+bool isTesSuccess(bool b){return b;}
+@@prior@@
+struct PaymentSandbox {
+    N id;
+    explicit PaymentSandbox(N tag):id(tag){}
+    explicit PaymentSandbox(PaymentSandbox const* base):id(base->id){}
+};
+struct Cache {
+    bool present=false;
+    N pay=0,get=0;
+    U32 used=0;
+    bool inactive=false;
+};
+struct Request {
+    N index,dir,amount,sandbox,funds;
+    Cache cache;
+    N serial;
+};
+struct Run {
+    bool xrpIn=false,xrpOut=false;
+    N size=0,state=0,first=0,fEffect=0,second=0,sEffect=0;
+    std::vector<Request> trace;
+    Keys removals;
+};
+Run run;
+struct Step {
+    N index;
+    Cache cache;
+    N a=0,b=0;
+    bool flip=false,constant=false;
+    bool inXRP()const{return index==0?run.xrpIn:index%2==1;}
+    bool outXRP()const{return index+1==run.size?run.xrpOut:(index+1)%2==1;}
+    U32 offersUsed()const{return cache.used;}
+    bool inactive()const{return cache.inactive;}
+    std::optional<EitherAmount> cachedIn()const{
+        if(!cache.present)invalid();
+        return tagged(inXRP(),cache.pay);
+    }
+    std::optional<EitherAmount> cachedOut()const{
+        if(!cache.present)invalid();
+        return tagged(outXRP(),cache.get);
+    }
+    bool isZero(EitherAmount const& x)const{return units(x)==0;}
+    bool equalIn(EitherAmount const& x,EitherAmount const& y)const{return x==y;}
+    bool equalOut(EitherAmount const& x,EitherAmount const& y)const{return x==y;}
+    using Pair=std::pair<EitherAmount,EitherAmount>;
+    Pair reply(N dir,PaymentSandbox& sb,PaymentSandbox& af,Keys* keys,EitherAmount const& amount,
+               bool* valid=nullptr){
+        auto const serial=run.trace.size();
+        N const size=units(amount);
+        run.trace.push_back({index,dir,size,sb.id,af.id,cache,serial});
+        N const effect=serial==run.first?run.fEffect:serial==run.second?run.sEffect:0;
+        N const pay=size+(dir==0?index+1:0)+(effect==3);
+        N const out=effect==2?0:effect==1?std::max<N>(1,size/2)
+                                  :size+(dir?index+1:0)+(effect==4);
+        cache={true,pay+(effect==6?101:0),out+(effect==6?202:0),
+               U32(cache.used+3+index+dir),cache.inactive||effect==9};
+        sb.id=1000+serial*100+index*10+dir;
+        af.id=2000+serial*100+index*10+dir;
+        if(keys){
+            keys->insert(90+index);
+            keys->insert(51+serial%3);
+            run.removals=*keys;
+        }
+        if(valid)*valid=effect!=5;
+        if(effect==7)throw FlowException{};
+        if(effect==8)throw std::overflow_error("step");
+        return {tagged(inXRP(),pay),tagged(outXRP(),out)};
+    }
+    Pair rev(PaymentSandbox& sb,PaymentSandbox& af,Keys& keys,EitherAmount const& amount){
+        return reply(0,sb,af,&keys,amount);
+    }
+    Pair fwd(PaymentSandbox& sb,PaymentSandbox& af,Keys& keys,EitherAmount const& amount){
+        return reply(1,sb,af,&keys,amount);
+    }
+    std::pair<bool,EitherAmount> validFwd(PaymentSandbox& sb,PaymentSandbox& af,EitherAmount const& amt){
+        bool valid=false;
+        Pair pair=reply(2,sb,af,nullptr,amt,&valid);
+        return {valid,pair.second};
+    }
+    DebtDirection next(DebtDirection d)const{
+        return ((d==DebtDirection::Redeems)!=flip)?DebtDirection::Redeems:DebtDirection::Issues;
+    }
+    std::pair<std::optional<Quality>,DebtDirection> qualityUpperBound(ReadView const&,DebtDirection d)const{
+        N v=d==DebtDirection::Redeems?b:a;
+        if(!v)return {std::nullopt,next(d)};
+        return {Quality{v},next(d)};
+    }
+    std::pair<std::optional<QualityFunction>,DebtDirection> getQualityFunc(ReadView const&,DebtDirection d)const{
+        N v=d==DebtDirection::Redeems?b:a;
+        if(!v)return {std::nullopt,next(d)};
+        return {QualityFunction{constant,v},next(d)};
+    }
+};
+@@steps@@
+@@single@@
+@@upper@@
+@@limit@@
+@@active@@
+void emit(N v){std::cout<<' '<<v;}
+void emitCache(Cache const& c){emit(c.present);emit(c.pay);emit(c.get);emit(c.used);emit(c.inactive);}
+template<class I,class O>
+void execute(Strand const& s,bool capped,N cap,N wanted){
+    PaymentSandbox base(17);
+    StrandResult<I,O> z;
+    bool overflow=false;
+    std::optional<I> maximum;
+    if(capped)maximum=I(cap);
+    try{
+        z=flow<I,O>(base,s,maximum,O(wanted),{});
+    }catch(std::overflow_error const&){
+        overflow=true;
+        // Raw overflow has no returned StrandResult. Inspect the step state
+        // and the last removal set observed at the throw.
+        z=StrandResult<I,O>(s,run.removals);
+    }
+    emit(z.success);emit(z.in.n);emit(z.out.n);emit(z.sandbox?z.sandbox->id:0);
+    emit(z.ofrsUsed);emit(z.inactive);emit(overflow);
+    emit(z.ofrsToRm.size());
+    for(auto key:z.ofrsToRm)emit(key);
+    emit(run.trace.size());
+    for(auto const& req:run.trace){
+        emit(req.index);emit(req.dir);emit(req.amount);emit(req.sandbox);emit(req.funds);
+        emitCache(req.cache);emit(req.serial);
+    }
+    emit(s.size());
+    for(auto const& step:s)emitCache(step->cache);
+}
+void single(N mode){
+#ifdef NDEBUG
+    if(mode!=0)invalid();
+#else
+    if(mode!=1)invalid();
+#endif
+    run={};
+    bool capped;
+    N cap,wanted;
+    if(!(std::cin>>run.xrpIn>>run.xrpOut>>run.size>>capped>>cap>>wanted>>run.state
+                 >>run.first>>run.fEffect>>run.second>>run.sEffect)||run.size>8)invalid();
+    Strand s;
+    for(N i=0;i<run.size;++i){
+        bool present=(i+run.state)%2==1;
+        Cache c{present,present?21+i:0,present?31+i:0,U32(7*(i+1)+run.state),run.state==2&&i==0};
+        s.push_back(std::make_unique<Step>(Step{i,c}));
+    }
+    if(run.xrpIn&&run.xrpOut)execute<XRPAmount,XRPAmount>(s,capped,cap,wanted);
+    else if(run.xrpIn)execute<XRPAmount,MPTAmount>(s,capped,cap,wanted);
+    else if(run.xrpOut)execute<MPTAmount,XRPAmount>(s,capped,cap,wanted);
+    else execute<MPTAmount,MPTAmount>(s,capped,cap,wanted);
+}
+std::optional<Quality> limit(N value){if(value)return Quality{value};return {};}
+void rank(){
+    N n,a,b,split,push;
+    if(!(std::cin>>n>>a>>b>>split>>push)||n>8)invalid();
+    std::vector<Strand> strands(n);
+    for(N i=0;i<n;++i){
+        N q;
+        if(!(std::cin>>q))invalid();
+        strands[i].push_back(std::make_unique<Step>(Step{i,{},q,q}));
+    }
+    ActiveStrands active(strands);
+    auto print=[&](){
+        emit(active.size());
+        for(N i=0;i<active.size();++i)emit(active.get(i)->front()->index);
+    };
+    active.activateNext({},limit(a));
+    print();
+    if(push<active.size())active.push(active.get(push));
+    active.pushRemainingCurToNext(split);
+    active.activateNext({},limit(b));
+    print();
+}
+void pricing(){
+    bool v2;
+    N kind,remaining,threshold,n;
+    if(!(std::cin>>v2>>kind>>remaining>>threshold>>quote.present>>quote.center>>quote.above
+                 >>quote.meets>>n)||n>6||!quote.center||kind>2)invalid();
+    Strand s;
+    for(N i=0;i<n;++i){
+        Step step{i,{}};
+        if(!(std::cin>>step.a>>step.b>>step.flip>>step.constant))invalid();
+        s.push_back(std::make_unique<Step>(step));
+    }
+    ReadView v{false,v2};
+    auto bound=qualityUpperBound(v,s);
+    emit(bool(bound));
+    emit(bound?bound->value_:0);
+    auto process=[&]<class O>(){emit(limitOut(v,s,O(remaining),Quality{threshold}).n);};
+    if(kind==0)process.template operator()<XRPAmount>();
+    if(kind==1)process.template operator()<MPTAmount>();
+    if(kind==2)process.template operator()<IOUAmount>();
+    if(downward)invalid();
+}
+void causal(){
+    bool fix;
+    if(!(std::cin>>fix>>prior.present>>prior.expired>>prior.before>>prior.after))invalid();
+    for(auto& a:prior.auth)if(!(std::cin>>a.issue>>a.xrp>>a.base>>a.current))invalid();
+    emit(isRemovalCausedByPriorPasses({true,fix},{false,fix},91,{}));
+}
+void row(N mode){
+    std::cout<<mode;
+    if(mode<2)single(mode);
+    else if(mode==2)rank();
+    else if(mode==3)pricing();
+    else if(mode==4)causal();
+    else invalid();
+    std::cout<<'\n';
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
+    unsigned group,mode;
+    while(std::cin>>group>>mode)xrpl::row(mode);
+    if(!std::cin.eof())return 1;
+}
+

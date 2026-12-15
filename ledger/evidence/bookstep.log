@@ -1,0 +1,93 @@
+{
+  "cases": 15656,
+  "cases_sha256": "fa0e977b27144a03d6ce5ebd3b8a36d25c21c62a9fea60387c7d7a9b75a73bf7",
+  "check_status": {
+    "-290": 448,
+    "-291": 136,
+    "-90": 80,
+    "-94": 40,
+    "0": 314,
+    "133": 40,
+    "139": 340,
+    "192": 170
+  },
+  "control_disagreements": {
+    "auth_view": 584,
+    "callback": 117,
+    "cap": 168,
+    "curve": 174,
+    "deliver": 490,
+    "loop": 64,
+    "mpt_round": 48,
+    "no_ripple": 80,
+    "quality_change": 816,
+    "quality_domain": 64,
+    "quality_overflow": 36,
+    "ranked": 90,
+    "self": 216,
+    "stale": 30,
+    "threshold": 7075,
+    "tie": 224,
+    "transfer": 176,
+    "waiver": 132,
+    "zero_clip": 76
+  },
+  "events": {
+    "amm_callbacks": 400,
+    "callbacks": 9324,
+    "input_limited": 251,
+    "permanent": 3480
+  },
+  "groups": {
+    "authorization": 3076,
+    "callbacks": 720,
+    "capacity": 1080,
+    "fees": 1264,
+    "path": 1312,
+    "policy": 576,
+    "progress": 1152,
+    "quality": 1836,
+    "ranking": 1280,
+    "shape": 256,
+    "trading": 3104
+  },
+  "iterations": {
+    "amm_queries": 7932,
+    "counter_limit": 279,
+    "offer_crossing": 5460,
+    "payment": 3112,
+    "propagated_overflow": 265,
+    "queries_without_limit": 344,
+    "with_callbacks": 7403,
+    "with_removals": 3399
+  },
+  "iterator_pairs": {
+    "01": 512,
+    "03": 512,
+    "10": 512,
+    "12": 512,
+    "13": 3764,
+    "30": 872,
+    "31": 872,
+    "34": 1016
+  },
+  "policy_observations": {
+    "passes_dex": 3080,
+    "passes_quality": 3632,
+    "query_without_limit": 24,
+    "self_cross": 48
+  },
+  "quality": {
+    "amm_requests": 1516,
+    "function_overflow": 188,
+    "overflow_filtered": 36,
+    "propagated_exception": 72,
+    "propagated_overflow": 36,
+    "returned_bound": 1412,
+    "returned_curve": 348,
+    "selected_amm": 452,
+    "selected_lob": 1104,
+    "with_threshold": 1076
+  },
+  "results_sha256": "00a0811e8808c03159f78adb984916c250d228dc0015f02dec374f769a05a333"
+}

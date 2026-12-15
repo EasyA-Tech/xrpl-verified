@@ -1,0 +1,426 @@
+// Extracted methods run in a synthetic view with typed per-helper outcomes.
+#include <algorithm>
+#include <chrono>
+#include <compare>
+#include <cstdint>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <variant>
+#include <ranges>
+#include <vector>
+
+namespace xrpl {
+using TER = int;
+using NotTEC = int;
+using U32 = std::uint32_t;
+using U64 = std::uint64_t;
+using AccountID = U32;
+using UInt256 = U64;
+using XRPAmount = std::int64_t;
+using Currency = U64;
+using Opt = std::optional<U32>;
+using std::to_string;
+using ApplyFlags = U32;
+enum : U32 { @@retry@@ };
+@@ter@@
+@@success@@
+@@flags@@
+@@ledger@@
+[[noreturn]] void invalid() { throw std::logic_error("unexpected fixture operation"); }
+#define XRPL_ASSERT(x,msg) do { if (!(x)) invalid(); } while (0)
+#define JLOG(x) (x)
+struct Sink { template<class T> Sink& operator<<(T const&) { return *this; } };
+namespace beast {
+constexpr int kZero=0;
+struct Journal {
+    Sink trace() const { return {}; }
+    Sink debug() const { return {}; }
+};
+}
+struct Registry {
+    Registry const& get() const { return *this; }
+    beast::Journal getJournal(char const*) const { return {}; }
+};
+enum Feature { featurePermissionedDEX, featureMPTokensV2, fixCleanup3_2_0,
+               fixCleanup3_4_0, fixCleanup3_5_0 };
+struct Rules {
+    U32 bits=0;
+    bool enabled(Feature f) const { return bits & (1u<<f); }
+};
+
+@@bad@@
+constexpr AccountID xrpAccount() { return 0; }
+constexpr bool isXRP(Currency c) { return !c; }
+struct Issue {
+    Currency currency;
+    AccountID account;
+    AccountID const& getIssuer() const { return account; }
+    bool native() const;
+};
+Issue xrpIssue() { return {0,0}; }
+@@issue@@
+struct MPTIssue {
+    U32 seq;
+    AccountID issuer;
+    AccountID const& getIssuer() const { return issuer; }
+    bool operator==(MPTIssue const&) const = default;
+};
+template<class T> concept ValidIssueType=std::is_same_v<T,Issue> || std::is_same_v<T,MPTIssue>;
+struct Asset {
+    std::variant<Issue,MPTIssue> issue_;
+    AccountID const& getIssuer() const;
+    template<ValidIssueType T> bool holds() const { return std::holds_alternative<T>(issue_); }
+    template<class F,class G> constexpr auto visit(F f,G g) const {
+        if (auto p=std::get_if<Issue>(&issue_)) return f(*p);
+        return g(std::get<MPTIssue>(issue_));
+    }
+@@native@@
+};
+@@asset@@
+bool isXRP(Asset const& a) { return a.native(); }
+struct STAmount {
+@@max@@
+    Asset asset_{};
+    U64 value_{};
+    bool isNegative_{};
+    Asset const& asset() const { return asset_; }
+    bool native() const noexcept;
+    template<ValidIssueType T> constexpr bool holds() const noexcept;
+    AccountID const& getIssuer() const;
+    int signum() const noexcept;
+    U64 mantissa() const { return value_; }
+    bool operator<=(int v) const { if (v) invalid(); return signum()<=0; }
+    XRPAmount xrp() const {
+        if (!native() || value_>U64(std::numeric_limits<XRPAmount>::max())) invalid();
+        return isNegative_ ? -XRPAmount(value_):XRPAmount(value_);
+    }
+};
+@@amount@@
+
+enum Field { sfOfferSequence,sfExpiration,sfDomainID,sfAccount,sfOwner,sfSequence,sfFlags,
+             sfAMMID,sfOwnerNode,sfBookDirectory,sfBookNode,sfAdditionalBooks };
+enum AmountField { sfTakerPays,sfTakerGets };
+struct OptionalField { Field f; };
+OptionalField operator~(Field f) { return {f}; }
+struct STTx {
+    Opt sequence,expiration,domain;
+    STAmount pays,gets;
+    U32 flags=0;
+    U32 operator[](Field f) const {
+        if (f==sfAccount) return 10;
+        return (*this)[~f].value();
+    }
+    Opt operator[](OptionalField f) const {
+        if (f.f==sfOfferSequence) return sequence;
+        if (f.f==sfExpiration) return expiration;
+        if (f.f==sfDomainID) return domain;
+        invalid();
+    }
+    STAmount const& operator[](AmountField f) const { return f==sfTakerPays ? pays:gets; }
+    bool isFieldPresent(Field f) const { return (*this)[~f].has_value(); }
+    bool isFlag(U32 mask) const { return (flags & mask)!=0; }
+    U32 getFieldU32(Field f) const { return (*this)[f]; }
+};
+struct TxConsequences { STTx const& tx; XRPAmount spend; };
+struct SeqProxy {
+    U32 value;
+    static SeqProxy rawSequence(U32 n) { return {n}; }
+};
+struct Keylet {
+    enum Kind {Account,Domain,Line,Offer,OwnerDir,BookDir} kind;
+    U64 a,b=0,c=0;
+    auto operator<=>(Keylet const&) const = default;
+};
+namespace keylet {
+Keylet account(U32 a) { return {Keylet::Account,a}; }
+Keylet permissionedDomain(UInt256 id) { return {Keylet::Domain,id}; }
+Keylet trustLine(U32 a,U32 b,Currency c) { return {Keylet::Line,std::min(a,b),std::max(a,b),c}; }
+Keylet offer(U32 a,SeqProxy q) { return {Keylet::Offer,a,q.value}; }
+Keylet ownerDir(U32 a) { return {Keylet::OwnerDir,a}; }
+Keylet page(UInt256 d) { return {Keylet::BookDir,d}; }
+}
+struct Book {
+    U64 directory=0,page=0;
+    UInt256 getFieldH256(Field f) const { if(f!=sfBookDirectory) invalid(); return directory; }
+    U64 getFieldU64(Field f) const { if(f!=sfBookNode) invalid(); return page; }
+};
+struct SLE {
+    using Ref=std::shared_ptr<SLE>;
+    using ConstRef=std::shared_ptr<SLE const>;
+    Keylet k;
+    explicit SLE(Keylet key) : k(key) {}
+    Keylet key() const { return k; }
+    U32 flags=0,sequence=0,account=0,sponsor=0;
+    bool amm=false;
+    Opt domain;
+    U64 ownerPage=0;
+    Book book;
+    std::optional<std::vector<Book>> more;
+    bool isFieldPresent(Field f) const {
+        if (f==sfAMMID) return amm;
+        if (f==sfDomainID) return bool(domain);
+        if (f==sfAdditionalBooks) return bool(more);
+        invalid();
+    }
+    bool isFlag(U32 flag) const { return (flags&flag)!=0; }
+    U32 operator[](Field f) const {
+        if (f==sfSequence) return sequence;
+        if (f==sfFlags) return flags;
+        invalid();
+    }
+    U32 getFieldU32(Field f) const { return (*this)[f]; }
+    AccountID getAccountID(Field f) const {
+        if (f!=sfAccount && f!=sfOwner) invalid();
+        return account;
+    }
+    UInt256 getFieldH256(Field f) const { return book.getFieldH256(f); }
+    U64 getFieldU64(Field f) const { return f==sfOwnerNode ? ownerPage:book.getFieldU64(f); }
+    std::vector<Book> const& getFieldArray(Field f) const {
+        if (f!=sfAdditionalBooks) invalid();
+        return more.value();
+    }
+};
+using NetClock = std::chrono::system_clock;
+struct Attempt { Keylet k; U64 page; };
+struct ApplyView {
+    Rules amendments;
+    Rules const& rules() const { return amendments; }
+    U32 close=100;
+    NetClock::time_point parentCloseTime() const { return NetClock::time_point(NetClock::duration(close)); }
+    SLE::Ref owner,issuer,offer,domain,line;
+    std::vector<bool> success;
+    std::vector<Attempt> attempts;
+    int delta=0;
+    TER frozenPays=0,frozenGets=0,tradePays=0,tradeGets=0,domainCode=0,lp=0,weak=0,frozen=0;
+    bool funded=true,member=true;
+    STTx const& tx;
+    explicit ApplyView(STTx const& tx) : tx(tx) {}
+    SLE::ConstRef read(Keylet k) const {
+        if (k==keylet::account(10)) return owner;
+        if (k==keylet::account(tx.pays.getIssuer())) return issuer;
+        if (k==keylet::trustLine(10,tx.pays.getIssuer(),
+            tx.pays.asset().visit([](Issue i){return i.currency;},[](MPTIssue){return U64(0);})))
+            return line;
+        if (k.kind==Keylet::Domain && k.a==tx.domain.value()) return domain;
+        invalid();
+    }
+    SLE::Ref peek(Keylet k) {
+        if (k!=keylet::offer(10,SeqProxy::rawSequence(tx.sequence.value()))) invalid();
+        return offer;
+    }
+    bool dirRemove(Keylet k,U64 page,Keylet entry,bool keep) {
+        if (!offer || entry!=offer->key() || keep) invalid();
+        auto i=attempts.size();
+        attempts.push_back({k,page});
+        return i<success.size() && success[i];
+    }
+    void erase(SLE::Ref row) { if(row!=offer) invalid(); offer.reset(); }
+};
+using ReadView=ApplyView;
+@@expiry@@
+enum class FreezeHandling { ZeroIfFrozen };
+enum class AuthHandling { ZeroIfUnauthorized };
+enum class AuthType { WeakAuth };
+TER checkGlobalFrozen(ReadView const& v,Asset const& a) {
+    if (a==v.tx.pays.asset()) return v.frozenPays;
+    if (a==v.tx.gets.asset()) return v.frozenGets;
+    invalid();
+}
+int accountFunds(ReadView const& v,AccountID a,STAmount const& amount,FreezeHandling,
+                 AuthHandling,beast::Journal) {
+    if (a!=10 || amount.asset()!=v.tx.gets.asset()) invalid();
+    return v.funded ? 1:0;
+}
+TER checkLPTokenAuthorization(ReadView const& v,AccountID id,Issue const& i) {
+    if (id!=10 || Asset{i}!=v.tx.pays.asset()) invalid();
+    return v.lp;
+}
+TER requireAuth(ReadView const& v,MPTIssue const& a,AccountID id,AuthType) {
+    if (id!=10 || Asset{a}!=v.tx.pays.asset()) invalid();
+    return v.weak;
+}
+TER checkFrozen(ReadView const& v,AccountID id,MPTIssue const& a) {
+    if (id!=10 || Asset{a}!=v.tx.pays.asset()) invalid();
+    return v.frozen;
+}
+namespace credentials {
+TER validDomain(ReadView const& v,UInt256 domain,AccountID id) {
+    if (id!=10 || v.tx.domain!=domain) invalid();
+    return v.domainCode;
+}
+}
+namespace permissioned_dex {
+bool accountInDomain(ReadView const& v,AccountID id,UInt256 domain) {
+    if (id!=10 || v.tx.domain!=domain) invalid();
+    return v.member;
+}
+}
+TER canTrade(ReadView const& v,Asset const& a) {
+    if (a==v.tx.pays.asset()) return v.tradePays;
+    if (a==v.tx.gets.asset()) return v.tradeGets;
+    invalid();
+}
+void decreaseOwnerCountForObject(ApplyView& v,AccountID a,SLE::Ref r,int n,beast::Journal) {
+    if (a!=10 || v.offer!=r) invalid();
+    v.delta-=n;
+}
+struct PreflightContext { STTx const& tx; Rules rules; beast::Journal j{}; };
+struct PreclaimContext {
+    STTx const& tx; ReadView const& view; ApplyFlags flags=0;
+    Registry registry{}; beast::Journal j{};
+};
+struct ApplyContext { STTx const& tx; Registry registry; };
+struct OfferCreate {
+    static TxConsequences makeTxConsequences(PreflightContext const&);
+    static bool checkExtraFeatures(PreflightContext const&);
+    static U32 getFlagsMask(PreflightContext const&);
+    static NotTEC preflight(PreflightContext const&);
+    static TER preclaim(PreclaimContext const&);
+    static TER checkAcceptAsset(ReadView const&,ApplyFlags,AccountID,beast::Journal,Asset const&);
+};
+struct OfferCancel {
+    ApplyContext ctx_;
+    ApplyView& v;
+    AccountID accountID_=10;
+    beast::Journal j_{};
+    ApplyView& view() { return v; }
+    static NotTEC preflight(PreflightContext const&);
+    static TER preclaim(PreclaimContext const&);
+    TER doApply();
+};
+@@create@@
+@@delete@@
+@@cancel@@
+
+Opt opt(U64 n) { if (n) return U32(n-1); return {}; }
+SLE::Ref owner(U64 seq) {
+    if (!seq) return {};
+    auto r=std::make_shared<SLE>(keylet::account(10));
+    r->sequence=seq-1;
+    r->account=10;
+    return r;
+}
+STAmount amount(std::istream& in) {
+    U32 mpt,issuer;
+    U64 code,n;
+    bool negative;
+    if (!(in>>mpt>>code>>issuer>>n>>negative)) invalid();
+    auto a=mpt ? Asset{MPTIssue{U32(code),issuer}} : Asset{Issue{code,issuer}};
+    return {a,n,negative};
+}
+void flight(std::istream& in) {
+    STTx tx;
+    Rules r;
+    U64 domain,expiry,seq;
+    if (!(in>>r.bits>>tx.flags>>domain>>expiry>>seq)) invalid();
+    tx.domain=opt(domain);
+    tx.expiration=opt(expiry);
+    tx.sequence=opt(seq);
+    tx.pays=amount(in);
+    tx.gets=amount(in);
+    PreflightContext ctx{tx,r};
+    std::cout << OfferCreate::checkExtraFeatures(ctx) << " " << OfferCreate::getFlagsMask(ctx)
+              << " " << OfferCreate::preflight(ctx) << " "
+              << OfferCreate::makeTxConsequences(ctx).spend;
+}
+void claim(std::istream& in) {
+    STTx tx;
+    ApplyView v(tx);
+    U64 domain,expiry,seq,account,domainOwner;
+    bool retry,issuer,auth,disallow,amm,line,lowAuth,highAuth,lowDeep,highDeep;
+    if (!(in>>v.amendments.bits>>domain>>expiry>>seq)) invalid();
+    tx.domain=opt(domain);
+    tx.expiration=opt(expiry);
+    tx.sequence=opt(seq);
+    tx.pays=amount(in);
+    tx.gets=amount(in);
+    if (!(in>>account>>v.frozenPays>>v.frozenGets>>v.funded>>v.close>>retry
+        >>issuer>>auth>>disallow>>amm>>v.lp>>line>>lowAuth>>highAuth>>lowDeep>>highDeep
+        >>v.weak>>v.frozen>>domainOwner>>v.domainCode>>v.member>>v.tradePays>>v.tradeGets)) invalid();
+    v.owner=owner(account);
+    if (domainOwner) {
+        v.domain=std::make_shared<SLE>(keylet::permissionedDomain(tx.domain.value()));
+        v.domain->account=domainOwner-1;
+    }
+    if (issuer) {
+        v.issuer=std::make_shared<SLE>(keylet::account(tx.pays.getIssuer()));
+        v.issuer->flags=(auth ? lsfRequireAuth:0) | (disallow ? lsfDisallowIncomingTrustline:0);
+        v.issuer->amm=amm;
+    }
+    if (line) {
+        v.line=std::make_shared<SLE>(keylet::trustLine(10,tx.pays.getIssuer(),
+            std::get<Issue>(tx.pays.asset().issue_).currency));
+        v.line->flags=(lowAuth ? lsfLowAuth:0) | (highAuth ? lsfHighAuth:0)
+             | (lowDeep ? lsfLowDeepFreeze:0) | (highDeep ? lsfHighDeepFreeze:0);
+    }
+    ApplyFlags flags=retry ? TapRetry:0;
+    auto accept=tx.pays.native() ? 999:OfferCreate::checkAcceptAsset(v,flags,10,{},tx.pays.asset());
+    std::cout << accept << " " << OfferCreate::preclaim({tx,v,flags});
+}
+void cancel(char mode,std::istream& in) {
+    STTx tx;
+    ApplyView v(tx);
+    U64 sequence;
+    U32 offer,state,sponsor,n;
+    bool exists;
+    if (!(in>>offer>>sequence>>exists>>state>>sponsor>>n)) invalid();
+    tx.sequence=offer;
+    v.owner=owner(sequence);
+    if (state) {
+        v.offer=std::make_shared<SLE>(keylet::offer(10,SeqProxy::rawSequence(offer)));
+        auto& r=*v.offer;
+        r.account=10;
+        r.sequence=offer;
+        r.ownerPage=7;
+        r.sponsor=sponsor;
+        r.book={101,9};
+        if (state>=2) r.domain=77;
+        if (state>=3) {
+            r.flags=lsfHybrid;
+            r.more.emplace();
+            for (U32 i=0; i<state-3; ++i) r.more->push_back({201+i,11+i});
+        }
+    }
+    for (U32 i=0; i<n; ++i) {
+        bool bit;
+        if (!(in>>bit)) invalid();
+        v.success.push_back(bit);
+    }
+    int f=999,c=999,a=999;
+    if (mode=='C') {
+        f=OfferCancel::preflight({tx,{}});
+        if (!f) c=OfferCancel::preclaim({tx,v});
+    }
+    v.owner=owner(exists ? 2:0);
+    if (mode=='A' || c==0) a=OfferCancel{{tx,{}},v}.doApply();
+    if (mode=='D') a=offerDelete(v,v.offer,{});
+    std::cout << f << " " << c << " " << a << " " << v.delta << " " << bool(v.offer)
+              << " " << (v.offer ? v.offer->sponsor:0) << " " << v.attempts.size();
+    for (auto const& [k,page]:v.attempts) {
+        if (k.kind!=Keylet::OwnerDir && k.kind!=Keylet::BookDir) invalid();
+        std::cout << " " << (k.kind==Keylet::BookDir) << " " << k.a << " " << page;
+    }
+}
+}  // namespace xrpl
+
+int main() {
+    std::ios::sync_with_stdio(false);
+    for (std::string line;std::getline(std::cin,line);) {
+        std::istringstream in(line);
+        char mode;
+        if (!(in>>mode)) xrpl::invalid();
+        if (mode=='F') xrpl::flight(in);
+        else if (mode=='P') xrpl::claim(in);
+        else if (mode=='A'||mode=='C'||mode=='D') xrpl::cancel(mode,in);
+        else xrpl::invalid();
+        std::string extra;
+        if (in>>extra) xrpl::invalid();
+        std::cout << "\n";
+    }
+}

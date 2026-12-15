@@ -1,0 +1,134 @@
+// The release uses the same __uint128_t type in Number on non-MSVC platforms.
+#include <algorithm>
+#include <array>
+#include <compare>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <format>
+#include <memory>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <vector>
+#define XRPL_ASSERT(b,msg) do{if(!(b))std::abort();}while(false)
+#define XRPL_ASSERT_PARTS(b,where,msg) XRPL_ASSERT(b,msg)
+namespace boost {
+namespace multiprecision {
+using uint128_t=__uint128_t;
+void multiply(uint128_t& n,std::uint64_t a,std::uint64_t b){n=uint128_t(a)*b;}
+}
+template<class T> struct totally_ordered {
+    friend bool operator>(T const& a,T const& b){return b<a;}
+    friend bool operator>=(T const& a,T const& b){return !(a<b);}
+    friend bool operator<=(T const& a,T const& b){return !(b<a);}
+};
+template<class T> struct additive {
+    friend T operator+(T a,T const& b){return a+=b;}
+    friend T operator-(T a,T const& b){return a-=b;}
+};
+}
+namespace xrpl {
+namespace beast {struct Zero {};constexpr Zero kZero{};}
+template<class E> [[noreturn]] void Throw(std::string const& msg){throw E(msg);}
+[[noreturn]] void logicError(std::string const& msg){throw std::logic_error(msg);}
+}
+@@numberH@@
+@@number@@
+namespace xrpl {
+using I=std::int64_t;
+using U32=std::uint32_t;
+
+using N=std::uint64_t;
+@@cap@@
+template<class T,class V>T safeCast(V x){return static_cast<T>(x);}
+struct Issue {bool native()const{return false;}};
+Issue noIssue(){return {};}
+struct MPTIssue {};
+struct Asset {
+    bool mpt;
+    Asset(Issue):mpt(false){}
+    Asset(MPTIssue):mpt(true){}
+    template<class T>bool holds()const{return std::is_same_v<T,MPTIssue> ==mpt;}
+    bool native()const{return false;}
+    bool integral()const{return mpt;}
+    template<class A,class B>auto visit(A a,B b)const{return mpt?b(MPTIssue{}):a(Issue{});}
+};
+template<class T>concept AssetType=std::is_constructible_v<Asset,T>;
+struct MPTAmount {
+@@mpt@@
+    I value()const{return value_;}
+};
+@@ctor@@
+using XRPAmount=MPTAmount;
+class IOUAmount;
+std::string to_string(IOUAmount const&);
+@@iouH@@
+struct STAmount {
+@@constants@@
+    Asset asset_;
+    N value_;
+    int offset_;
+    bool isNegative_;
+@@stH@@
+    STAmount& operator=(IOUAmount const&);
+    IOUAmount iou()const;
+    MPTAmount mpt()const;
+    Number xrp()const{std::abort();}
+    operator Number()const;
+    bool native()const{return false;}
+    bool integral()const{return asset_.integral();}
+    bool negative()const{return isNegative_;}
+    Asset const& asset()const{return asset_;}
+    N mantissa()const{return value_;}
+    int exponent()const{return offset_;}
+    void canonicalize();
+    template<class T>bool holds()const{return asset_.holds<T>();}
+    bool operator==(beast::Zero)const{return value_==0;}
+    Issue getFName()const{std::abort();}
+};
+N getSNValue(STAmount const&){std::abort();}
+N getMPTValue(STAmount const&){std::abort();}
+@@iou@@
+@@stImpl@@
+enum Feature {featureMPTokensV2};
+bool observed;
+bool isFeatureEnabled(Feature,bool){return observed;}
+@@calc@@
+@@rate@@
+void configure(unsigned s,unsigned r){
+    if(s>3||r>3)std::abort();
+    Number::setMantissaScale(MantissaRange::MantissaScale(s));
+    Number::setround(Number::RoundingMode(r));
+}
+
+void row(unsigned group,unsigned scale,unsigned rounding,bool use,N units,U32 q){
+    configure(scale,rounding);
+    observed=use;
+    STAmount a(MPTIssue{},units);
+    Rate r{q};
+    std::cout<<group;
+    for(bool product:{true,false}){
+        try{
+            auto x=product?multiply(a,r):divide(a,r);
+            if(!x.holds<MPTIssue>()||x.negative()||x.exponent()!=0)std::abort();
+            std::cout<<' '<<x.mantissa();
+        }catch(std::runtime_error const&){std::cout<<" -1";}
+        if(Number::getround()!=Number::RoundingMode(rounding))std::abort();
+    }
+    std::cout<<'\n';
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);std::cin.tie(nullptr);
+    unsigned group,s,r;bool use;
+    xrpl::N amount;xrpl::U32 rate;
+    while(std::cin>>group>>s>>r>>use>>amount>>rate)xrpl::row(group,s,r,use,amount,rate);
+    if(!std::cin.eof())return 1;
+}

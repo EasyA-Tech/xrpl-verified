@@ -1,0 +1,60 @@
+{
+  "cases": 14813,
+  "cases_sha256": "147c5087a712d9fc68b053c2449d7871951c3d5592ce22bbfa3994f1ee95e30a",
+  "control_disagreements": {
+    "active_order": 4338,
+    "adjustment": 251,
+    "budget_start": 4,
+    "budget_stop": 98,
+    "crossing_gate": 720,
+    "delete": 3545,
+    "dry": 2984,
+    "fill_kill": 340,
+    "first_cleanup": 972,
+    "inactive": 6976,
+    "near": 276,
+    "partial": 1884,
+    "prior": 608,
+    "quality": 194,
+    "rerank": 81,
+    "sell": 1040,
+    "single_limit": 500,
+    "suffix": 4492,
+    "timeout": 3,
+    "zero_max": 1440
+  },
+  "events": {
+    "adjusted_fills": 480,
+    "at_999_passes": 4,
+    "budget_hit": 617,
+    "fills": 18168,
+    "multi_fills": 6969,
+    "multiple_fills": 4343,
+    "offers_used": 1460476,
+    "passes": 27392,
+    "removal_keys": 14695,
+    "with_removals": 3545
+  },
+  "groups": {
+    "arbitration": 2160,
+    "budget": 77,
+    "cleanup": 3136,
+    "finish": 6480,
+    "quality": 1944,
+    "retries": 860,
+    "sums": 156
+  },
+  "pairs": {
+    "0": 1659,
+    "1": 9836,
+    "2": 1659,
+    "3": 1659
+  },
+  "results_sha256": "7f1458c730c8ac869132a41b6439986792ea4b57647f015305edbb8de3a4e769",
+  "status": {
+    "-395": 3,
+    "0": 8826,
+    "101": 2952,
+    "128": 3032
+  }
+}

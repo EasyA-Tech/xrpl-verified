@@ -1,0 +1,67 @@
+{
+  "cases": 7563,
+  "cases_sha256": "2b5cd4cf73c3e931aa7c7726500ba891eb9e7515fccdeec1148840ff26ce26d2",
+  "consumed_existing": 3666,
+  "control_disagreements": {
+    "cancel_update": 219,
+    "counter": 132,
+    "domain": 16,
+    "expiry": 177,
+    "lp": 99,
+    "membership": 8,
+    "overflow": 138,
+    "raw": 3205,
+    "repeat": 758,
+    "self_iou": 795,
+    "unchanged": 519,
+    "worse_quality": 524
+  },
+  "counter": {
+    "0": 29,
+    "1": 3698,
+    "2": 2935,
+    "3": 76,
+    "4": 260,
+    "5": 36
+  },
+  "different_selected_quality": 3053,
+  "direct_tip": {
+    "calls": 2659,
+    "child": 895,
+    "deleted": 314,
+    "found": 1790,
+    "missing": 1476,
+    "roots": 2684
+  },
+  "flagged_permanent": 3129,
+  "groups": {
+    "book": 32,
+    "budget": 169,
+    "domain": 384,
+    "funds": 1750,
+    "lp": 576,
+    "priority": 343,
+    "small": 3780,
+    "tip": 529
+  },
+  "missing_updates_each_view": 257,
+  "raw_assigned": 7013,
+  "raw_before_budget_stop": 48,
+  "results_sha256": "f03bdcccd2ac1b57a447751412f0c5c307d1f63343891c5636ec5779f3b8c19c",
+  "selected_pairs": {
+    "01": 834,
+    "02": 828,
+    "10": 457,
+    "11": 831,
+    "12": 851,
+    "20": 451,
+    "21": 1580,
+    "22": 827
+  },
+  "status": {
+    "-1": 138,
+    "0": 221,
+    "1": 6659,
+    "144": 16
+  }
+}

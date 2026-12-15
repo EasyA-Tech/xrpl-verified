@@ -1,0 +1,43 @@
+{
+  "cases": 31209,
+  "cases_sha256": "a85a15bde9b2ebb94c323fc31fe49164b13130cef7bf93e24717ac43b9074a13",
+  "control_disagreements": {
+    "cap": 1616,
+    "cross": 4075,
+    "debt": 1920,
+    "exponent": 9,
+    "forward": 792,
+    "issuer": 6592,
+    "line": 3428,
+    "near": 18,
+    "out": 427,
+    "owed": 3576,
+    "redeem": 2624,
+    "reverse": 372,
+    "side_in": 4044,
+    "side_out": 1416,
+    "tiny": 32,
+    "valid": 248,
+    "wide": 320
+  },
+  "events": {
+    "adjust": 2304,
+    "debt_changed": 1920,
+    "forward": 6393,
+    "overflow": 440,
+    "rates": 5760,
+    "reverse": 8268,
+    "send": 13780,
+    "send_error": 3192,
+    "valid": 1393,
+    "validate": 8484
+  },
+  "groups": {
+    "decimal": 2304,
+    "limiting": 2304,
+    "movement": 20625,
+    "near": 216,
+    "rates": 5760
+  },
+  "results_sha256": "9b4b4e79f161ae074fe2cd583de3a2d9f17248d3b7846ec02ec943579a7ee74f"
+}

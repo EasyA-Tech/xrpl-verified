@@ -1,0 +1,75 @@
+// Only the two application loops and result classification are under test.
+#include <cassert>
+#include <cstdint>
+#include <exception>
+#include <iostream>
+#include <vector>
+
+using TER=int;
+using ApplyFlags=unsigned;
+namespace beast {struct Journal {};}
+struct Sink {template<class T> Sink& operator<<(T const&){return *this;}};
+#define JLOG(...) Sink()
+#define XRPL_ASSERT(expr,comment) assert(expr)
+const char* transToken(TER){return "";}
+const char* transHuman(TER){return "";}
+struct ServiceRegistry {};
+struct ApplyResult { TER ter; bool applied; };
+enum class ApplyTransactionResult {Success,Fail,Retry};
+constexpr unsigned ttBATCH=71, TapBatch=1, TapRetry=2, kBatchView=0, sfRawTransactions=0;
+/*TER*/
+/*FLAGS*/
+struct STTx {
+    unsigned flags,type;
+    TER code;
+    bool applied;
+    std::vector<STTx const*> inners;
+    unsigned getFlags() const {return flags;}
+    unsigned getTxnType() const {return type;}
+    unsigned getTransactionID() const {return 17;}
+    auto const& getFieldArray(unsigned) const {return inners;}
+    auto const& getBatchTransactions() const {return inners;}
+};
+struct OpenView {
+    std::uint64_t state;
+    unsigned depth;
+    static inline int merges=0,seen=0;
+    OpenView():state(7),depth(0){}
+    OpenView(unsigned,OpenView const& base):state(base.state),depth(base.depth+1){}
+    void apply(OpenView& dest) const {
+        assert(depth==dest.depth+1);
+        dest.state=state;
+        if(dest.depth==0) ++merges;
+    }
+};
+ApplyResult apply(ServiceRegistry&,OpenView& v, STTx const& tx,ApplyFlags,beast::Journal){
+    if(tx.applied) v.state=8;
+    return {tx.code,tx.applied};
+}
+ApplyResult apply(ServiceRegistry&,OpenView& v, unsigned parent, STTx const& tx,ApplyFlags f,beast::Journal){
+    assert(v.depth==2 && parent==17 && f==TapBatch);
+    ++OpenView::seen;
+    v.state=v.state*10+(tx.code==0?1:2);
+    return {tx.code,tx.applied};
+}
+/*APPLY*/
+int main(){
+    unsigned flags,n,index;
+    int code; bool applied,batch;
+    while(std::cin>>flags>>n>>index>>code>>applied>>batch){
+        STTx tx{flags,batch?ttBATCH:0,code,applied,{}};
+        std::vector<STTx> raw;
+        raw.reserve(n);
+        while(n--){
+            const int c=(index%3==0?0:index%3==1?104:-99);
+            index/=3;
+            raw.push_back({0,0,c,c!=-99,{}});
+            tx.inners.push_back(&raw.back());
+        }
+        ServiceRegistry reg;
+        OpenView root;
+        OpenView::merges=OpenView::seen=0;
+        auto result=applyTransaction(reg,root,tx,false,0,{});
+        std::cout<<int(result)<<' '<<root.state<<' '<<OpenView::seen<<' '<<OpenView::merges<<'\n';
+    }
+}

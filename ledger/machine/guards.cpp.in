@@ -1,0 +1,122 @@
+// Scalar adapter for the pinned invariant visitors. Only normal returns.
+#include <cstdint>
+#include <compare>
+#include <optional>
+using W = std::uint64_t;
+using D = std::int64_t;
+using U = std::uint32_t;
+using TER = int;
+@constants@
+struct XRPAmount { D v; constexpr auto operator<=>(XRPAmount const&) const = default; };
+struct MPTAmount { D v; constexpr auto operator<=>(MPTAmount const&) const = default; };
+constexpr XRPAmount kInitialXrp{@cap@};
+namespace beast { struct Journal {}; constexpr D kZero=0; }
+struct Ignore { template<typename T> Ignore operator<<(T const&) const {return {};} };
+#define JLOG(...) Ignore{}
+struct Issue { bool currency; };
+struct MPTIssue {};
+constexpr bool badCurrency(){return true;}
+constexpr bool xrpIssue(){return true;}
+struct Asset {
+    bool xrp,token,bad;
+    constexpr bool operator==(bool b) const {return xrp==b;}
+    template<typename F,typename G> constexpr bool visit(F f,G g) const {
+        return token ? g(MPTIssue{}) : f(Issue{bad});
+    }
+};
+struct STAmount {
+    D value;
+    Asset id;
+    constexpr bool native() const {return id.xrp;}
+    constexpr Asset asset() const {return id;}
+    constexpr XRPAmount xrp() const {return {value};}
+    constexpr MPTAmount mpt() const {return {value};}
+    constexpr auto operator<=>(D other) const {return value<=>other;}
+};
+enum Field {sfAmount,sfTakerPays,sfTakerGets,sfLowLimit,sfHighLimit};
+struct Sequence {};
+constexpr Sequence sfSequence{};
+enum Scalar {sfOutstandingAmount,sfMPTAmount,sfLockedAmount};
+struct Optional {};
+constexpr Optional operator~(Scalar){return {};}
+struct SLE {
+    using ConstRef=SLE const*;
+    W tag,a,b;
+    constexpr unsigned getType() const {return tag & 65535;}
+    constexpr bool bit(int n) const {return (tag>>n)&1;}
+    constexpr bool isFlag(U field) const {return getFlags()&field;}
+    constexpr U getFlags() const {return U(b);}
+    constexpr STAmount getFieldAmount(Field f) const {return (*this)[f];}
+    constexpr STAmount operator[](Field f) const {
+        return (f==sfTakerGets || f==sfHighLimit)
+          ? STAmount{D(b),{bit(17),false,false}} : STAmount{D(a),{bit(16),bit(17),bit(18)}};
+    }
+    constexpr U operator[](Sequence) const {return U(a);}
+    constexpr W operator[](Scalar) const {return a;}
+    constexpr std::optional<W> operator[](Optional) const {
+        return bit(19) ? std::optional<W>{b} : std::nullopt;
+    }
+};
+struct STTx { bool ordinary,ps; };
+enum Privilege {CreateAcct=1,CreatePseudoAcct=2};
+constexpr bool hasPrivilege(STTx t,unsigned p){return ((p&1)&&t.ordinary) || ((p&2)&&t.ps);}
+constexpr bool isTesSuccess(TER rc){return rc==0;}
+constexpr bool isPseudoAccount(SLE::ConstRef a){return a->bit(16);}
+enum Feature {featureSingleAssetVault,featureLendingProtocol};
+struct ReadView {
+    U height;
+    bool vault,lending;
+    constexpr ReadView rules() const {return *this;}
+    constexpr bool enabled(Feature f) const {return f==featureSingleAssetVault ? vault:lending;}
+    constexpr U seq() const {return height;}
+};
+constexpr bool isFeatureEnabled(bool flag,bool){return flag;}
+#define METHODS \
+    __attribute__((always_inline)) void visitEntry(bool,SLE::ConstRef,SLE::ConstRef); \
+    __attribute__((always_inline)) bool finalize(STTx const&,TER,XRPAmount,ReadView const&,beast::Journal const&) const;
+struct NoBadOffers {bool bad_; METHODS};
+struct NoZeroEscrow {bool bad_,fixCleanup3_1_3; METHODS};
+struct NoXRPTrustLines {bool xrpTrustLine_,fixCleanup3_1_3; METHODS};
+struct NoDeepFreezeTrustLinesWithoutFreeze {bool deepFreezeWithoutFreeze_,fixCleanup3_1_3; METHODS};
+struct ValidNewAccountRoot {
+    U accountsCreated_,accountSeq_;
+    bool pseudoAccount_;
+    U flags_;
+    METHODS
+};
+@bodies@
+extern "C" bool line_issue(bool prior,bool fix,W tag){
+    NoXRPTrustLines c{prior,fix};
+    SLE s{tag,0,0};
+    c.visitEntry(false,nullptr,&s);
+    return c.finalize({},0,{}, {}, {});
+}
+extern "C" bool line_freeze(bool prior,bool fix,W tag,W flags){
+    NoDeepFreezeTrustLinesWithoutFreeze c{prior,fix};
+    SLE s{tag,0,flags};
+    c.visitEntry(false,nullptr,&s);
+    return c.finalize({},0,{}, {}, {});
+}
+extern "C" bool offer_check(bool prior,W t,W a,W b,W u,W c,W d){
+    NoBadOffers k{prior};
+    SLE old{t,a,b}, post{u,c,d};
+    k.visitEntry(false,old.bit(20)?nullptr:&old,&post);
+    return k.finalize({},0,{}, {}, {});
+}
+extern "C" bool escrow_check(bool prior,bool fix,W t,W a,W u,W c,W d){
+    NoZeroEscrow k{prior,fix};
+    SLE old{t,a,0}, post{u,c,d};
+    k.visitEntry(false,old.bit(20)?nullptr:&old,&post);
+    return k.finalize({},0,{}, {}, {});
+}
+extern "C" bool create_check(W n,W seq,W flags,W height,bool pseudo,W mask){
+    ValidNewAccountRoot k{U(n),U(seq),pseudo,U(flags)};
+    return k.finalize({bool(mask&1),bool(mask&2)},bool(mask&4),{},
+        {U(height),bool(mask&8),bool(mask&16)}, {});
+}
+extern "C" W create_count(W n,bool present,W tag){
+    ValidNewAccountRoot k{U(n),0,false,0};
+    SLE s{tag,0,0};
+    k.visitEntry(false,present?&s:nullptr,&s);
+    return k.accountsCreated_;
+}

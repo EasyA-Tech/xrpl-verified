@@ -1,0 +1,222 @@
+// The release uses the same __uint128_t type in Number on non-MSVC platforms.
+#include <algorithm>
+#include <array>
+#include <compare>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <format>
+#include <memory>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <vector>
+#define XRPL_ASSERT(b,msg) do{if(!(b))std::abort();}while(false)
+#define XRPL_ASSERT_PARTS(b,where,msg) XRPL_ASSERT(b,msg)
+namespace boost {
+template<class T,class U>struct equality_comparable {};
+template<class T> struct totally_ordered {
+    friend bool operator>(T const& a,T const& b){return b<a;}
+    friend bool operator>=(T const& a,T const& b){return !(a<b);}
+    friend bool operator<=(T const& a,T const& b){return !(b<a);}
+};
+template<class T,class U=void> struct additive {};
+template<class T> struct additive<T,void> {
+    friend T operator+(T a,T const& b){return a+=b;}
+    friend T operator-(T a,T const& b){return a-=b;}
+};
+}
+namespace xrpl {
+namespace beast {struct Zero {};constexpr Zero kZero{};}
+template<class E> [[noreturn]] void Throw(std::string const& msg){throw E(msg);}
+[[noreturn]] void logicError(std::string const& msg){throw std::logic_error(msg);}
+}
+@@numberH@@
+@@number@@
+namespace xrpl {
+using I=std::int64_t;
+using U32=std::uint32_t;
+
+using N=std::uint64_t;
+@@cap@@
+@@math@@
+enum Feature {fixCleanup3_5_0};
+bool isFeatureEnabled(Feature,bool){return true;}
+namespace unit {struct dropTag{};}
+@@xrp@@
+@@mpt@@
+class IOUAmount;
+std::string to_string(IOUAmount const&);
+@@iouH@@
+struct Issue {bool xrp;};
+struct MPTIssue {};
+struct Asset {
+    bool integralFlag,xrp;
+    N id=0;
+    Asset(Issue x):integralFlag(x.xrp),xrp(x.xrp){}
+    Asset(MPTIssue):integralFlag(true),xrp(false){}
+    bool integral()const{return integralFlag;}
+    template<class A,class B>void visit(A,B)const{std::abort();}
+};
+bool isXRP(Issue a){return a.xrp;}
+bool isXRP(Asset a){return a.xrp;}
+Asset noIssue(){return Issue{false};}
+Asset xrpIssue(){return Issue{true};}
+Asset noMPT(){return MPTIssue{};}
+struct STAmount {
+    STAmount()=default;
+    template<class... A>explicit STAmount(A...){std::abort();}
+@@constants@@
+};
+@@iou@@
+@@amounts@@
+@@casts@@
+@@swap@@
+void configure(unsigned s,unsigned r){
+    if(s>3||r>3)std::abort();
+    Number::setMantissaScale(MantissaRange::MantissaScale(s));
+    Number::setround(Number::RoundingMode(r));
+}
+
+
+struct Part {I m;int e;};
+template<class T>T get(Part x){
+    if constexpr(std::is_same_v<T,IOUAmount>)return T(x.m,x.e);
+    else return T(x.m);
+}
+Part result(XRPAmount const& a){return {a.drops(),0};}
+Part result(MPTAmount const& a){return {a.value(),0};}
+Part result(IOUAmount const& a){return {a.mantissa(),a.exponent()};}
+
+using AccountID=N;
+using UInt256=N;
+template<class T>concept StepAmount=std::is_same_v<T,IOUAmount>||
+    std::is_same_v<T,MPTAmount>||std::is_same_v<T,XRPAmount>;
+namespace beast {struct Journal {};}
+struct Sink {template<class T> Sink operator<<(T const&)const{return {};}};
+#define JLOG(x) Sink{}
+template<class T>std::string to_string(T const&){return {};}
+@@ctx@@
+template<class T>void emit(T x){std::cout<<' '<<x;}
+void emit(Part x){emit(x.m);emit(x.e);}
+template<class A,class B>void emit(TAmounts<A,B> const& v){emit(result(v.in));emit(result(v.out));}
+template<class T>T exact(I x){
+    if constexpr(std::is_same_v<T,IOUAmount>)return T(x,0);
+    else return T(x);
+}
+struct Input {
+    unsigned group,s,r,ki,ko;
+    I ai,ao,bi,bo;
+    U32 fee,steps,actions,clob,q,rule;
+    bool multi,fixed,near;
+    bool read(){
+        return bool(std::cin>>group>>s>>r>>ki>>ko>>ai>>ao>>bi>>bo
+                           >>fee>>steps>>actions>>clob>>q>>rule>>multi>>fixed>>near);
+    }
+} x;
+enum Fix {fixAMMv1_2};
+struct Rules {bool enabled(Fix)const{return x.fixed;}};
+struct ReadView {I a,b;Rules rules()const{return {};}};
+bool operator<(I a,beast::Zero){return a<0;}
+I ammAccountHolds(ReadView const& view,AccountID id,Asset asset){
+    if(id!=42||!asset.id||asset.id>2)std::abort();
+    return asset.id==1?view.a:view.b;
+}
+template<class T>T get(I a){return exact<T>(a);}
+struct Quality {
+    U32 q;
+    explicit Quality(U32 k):q(k){}
+    template<class A,class B>Quality(TAmounts<A,B> const& amounts)
+       :q(amounts.in==exact<A>(x.bi)&&amounts.out==exact<B>(x.bo)?100:x.q){}
+    auto operator<=>(Quality other)const{return other.q<=>q;}
+    bool operator==(Quality other)const{return other.q==q;}
+    STAmount rate()const{return {};}
+};
+bool withinRelativeDistance(Quality a,Quality b,Number const& tolerance){
+    if(a.q!=100||b.q!=x.clob||tolerance!=Number(1,-7))std::abort();
+    return x.near;
+}
+template<class A,class B>std::optional<TAmounts<A,B>> changeSpotPriceQuality(
+    TAmounts<A,B> const& v,Quality q,U32 fee,beast::Journal){
+    if(q.q!=x.clob||fee!=x.fee||v.in!=exact<A>(x.bi)||v.out!=exact<B>(x.bo))std::abort();
+    switch(x.rule){
+        case 0:return std::nullopt;
+        case 1:throw std::runtime_error("change");
+        case 2:throw std::overflow_error("change");
+        case 3:return TAmounts<A,B>{exact<A>(5),exact<B>(8)};
+        case 4:return TAmounts<A,B>{exact<A>(0),exact<B>(8)};
+        case 5:return TAmounts<A,B>{exact<A>(5),exact<B>(0)};
+    }
+    std::abort();
+}
+template<class A,class B>class AMMLiquidity;
+template<class A,class B>struct AMMOffer {
+    AMMLiquidity<A,B> const& liquidity;
+    TAmounts<A,B> amounts,balances;
+    Quality quality;
+    AMMOffer(AMMLiquidity<A,B> const& p,TAmounts<A,B> a,TAmounts<A,B> b,Quality q)
+      :liquidity(p),amounts(a),balances(b),quality(q){}
+    TAmounts<A,B> const& amount()const{return amounts;}
+};
+@@liquidity@@
+template<class A,class B>void run(){
+    AMMContext c(17,!x.multi);
+    c.setMultiPath(x.multi);
+    for(unsigned i=0;i<x.steps;i++){c.setAMMUsed();c.update();}
+    if(x.actions&1)c.setAMMUsed();
+    if(x.actions&2)c.setAMMUsed();
+    if(x.actions&4)c.clear();
+    if(x.actions&8)c.update();
+    if(x.actions&16)c.setAMMUsed();
+    emit(c.account());emit(c.multiPath());emit(c.curIters());emit(c.maxItersReached());
+    Asset a=getAsset(A{}),b=getAsset(B{});
+    a.id=1;b.id=2;
+    AMMLiquidity<A,B> p({x.ai,x.ao},42,x.fee,a,b,c,{});
+    std::optional<Quality> clob;
+    if(x.clob)clob.emplace(x.clob);
+    try{
+        auto o=p.getOffer({x.bi,x.bo},clob);
+        if(!o)emit(0);else{
+            emit(1);
+            emit(o->liquidity.ammAccount());emit(o->liquidity.tradingFee());emit(o->liquidity.multiPath());
+            emit(o->amount());emit(o->balances);emit(o->quality.q);
+        }
+    }catch(std::runtime_error const&){emit(-1);}
+    c.update();emit(c.curIters());c.update();emit(c.curIters());
+}
+template<class In>void choose(){
+    switch(x.ko){
+        case 0:return run<In,XRPAmount>();
+        case 1:return run<In,MPTAmount>();
+        case 2:return run<In,IOUAmount>();
+    }
+    std::abort();
+}
+void row(){
+    switch(x.ki){
+        case 0:return choose<XRPAmount>();
+        case 1:return choose<MPTAmount>();
+        case 2:return choose<IOUAmount>();
+    }
+    std::abort();
+}
+void replay(){
+    while(x.read()){
+        configure(x.s,x.r);
+        std::cout<<x.group;
+        row();
+        if(Number::getround()!=Number::RoundingMode(x.r))std::abort();
+        std::cout<<'\n';
+    }
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);std::cin.tie(nullptr);
+    xrpl::replay();if(!std::cin.eof())return 1;
+}

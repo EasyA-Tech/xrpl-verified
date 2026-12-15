@@ -1,0 +1,109 @@
+// A binary field, a byte-backed unsigned type and a currency-or-MPT variant.
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <optional>
+#include <stdexcept>
+#include <variant>
+#include <vector>
+namespace xrpl {
+#define XRPL_ASSERT(b,m) do{if(!(b))std::abort();}while(false)
+#define JLOG(x) Log{}
+struct Log {template<class T>Log operator<<(T const&)const{return {};}};
+template<class E> [[noreturn]] void Throw(char const* msg){throw E(msg);}
+using Byte=unsigned char;
+template<std::size_t Bits,class Tag=void>
+struct BaseUInt:std::array<Byte,Bits/8> {
+    BaseUInt():std::array<Byte,Bits/8>{}{}
+    static BaseUInt fromVoid(void const* p){
+        BaseUInt x;
+        std::copy_n(static_cast<Byte const*>(p),x.size(),x.begin());
+        return x;
+    }
+    static BaseUInt fromRaw(BaseUInt const& a){return a;}
+};
+using UInt160=BaseUInt<160>;
+using UInt192=BaseUInt<192>;
+using AccountID=UInt160;
+using Currency=UInt160;
+using MPTID=UInt192;
+struct PathAsset {
+    std::variant<Currency,MPTID> v;
+    PathAsset()=default;
+    PathAsset(Currency const& x):v(x){}
+    PathAsset(MPTID const& x):v(x){}
+    template<class T>bool holds()const{return std::holds_alternative<T>(v);}
+    template<class T>T const& get()const{return std::get<T>(v);}
+};
+bool isXRP(AccountID const& a){return std::ranges::all_of(a,[](Byte x){return !x;});}
+bool isXRP(PathAsset const& x){return x.holds<Currency>()&&isXRP(x.get<Currency>());}
+struct SerialIter {
+    Byte const* p_;
+    size_t remain_,used_=0;
+    Byte get8();
+@@get@@
+};
+struct Serializer {
+    std::vector<Byte> data_;
+    int addRaw(void const*,int);
+    int add8(unsigned char);
+@@add@@
+};
+@@serial@@
+template<class T>struct CountedObject {};
+@@element@@
+// No hash lookup occurs during field construction or output.
+std::size_t STPathElement::getHash(STPathElement const&){return 0;}
+constexpr int STI_PATHSET=18;
+struct SField {
+    bool isBinary()const{return true;}
+    int fieldType=STI_PATHSET;
+};
+struct STBase {
+    SField f;
+    STBase(SField const& s):f(s){}
+    SField const& getFName()const{return f;}
+};
+struct STPathSet:STBase {
+    std::vector<std::vector<STPathElement>> value_;
+    STPathSet(SerialIter& sit,SField const& name);
+    void add(Serializer& s)const;
+};
+@@paths@@
+
+void emit(std::size_t x){std::cout<<' '<<x;}
+void row(std::size_t length){
+    std::vector<Byte> data(length);
+    for(auto& b:data){
+        unsigned x;
+        if(!(std::cin>>x)||x>255)std::abort();
+        b=x;
+    }
+    SerialIter it{data.data(),data.size()};
+    try{
+        STPathSet ps(it,{});
+        Serializer s;
+        ps.add(s);
+        std::cout<<1;
+        emit(it.used_);emit(it.remain_);emit(ps.value_.size());
+        for(auto const& path:ps.value_){
+            emit(path.size());
+            for(auto const& item:path)emit(item.getNodeType());
+        }
+        emit(s.data_.size());
+        for(Byte b:s.data_)emit(b);
+        for(std::size_t i=0;i<it.remain_;++i)emit(it.p_[i]);
+    }catch(std::runtime_error const&){std::cout<<0;}
+    std::cout<<'\n';
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);std::cin.tie(nullptr);
+    unsigned group;
+    std::size_t n;
+    while(std::cin>>group>>n)xrpl::row(n);
+    if(!std::cin.eof())return 1;
+}

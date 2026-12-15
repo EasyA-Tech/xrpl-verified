@@ -1,0 +1,317 @@
+// Local DID view. Source blocks are inserted by did_native.py.
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstdint>
+#include <functional>
+#include <iostream>
+#include <limits>
+#include <map>
+#include <memory>
+#include <optional>
+#include <ranges>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <type_traits>
+#include <vector>
+
+namespace xrpl {
+using AccountID = std::uint32_t;
+using UInt256 = std::uint64_t; // only distinct synthetic labels and ordering
+using XRPAmount = std::int64_t;
+using Page = std::uint64_t;
+using TER = int;
+using NotTEC = int;
+@ter@
+@limits@
+@adjustment@
+
+template<class T> void Throw(char const* msg) { throw T(msg); }
+struct Sink {
+    template<class T> Sink& operator<<(T const&) { return *this; }
+};
+#define JLOG(...) Sink{}
+#define XRPL_ASSERT(test, ...) assert(test)
+#define XRPL_ASSERT_PARTS(test, ...) assert(test)
+#define UNREACHABLE(...) throw std::runtime_error("unreachable")
+namespace beast {
+struct Journal {
+    Journal(int = 0) {}
+    static int getNullSink() { return 0; }
+};
+}
+struct STAmount {
+    XRPAmount n;
+    explicit STAmount(XRPAmount x) : n(x) {}
+    XRPAmount xrp() const { return n; }
+};
+struct Fees {
+    XRPAmount reserve, increment;
+@fee@
+};
+enum Feature { fixEmptyDID, fixDirectoryLimit, featureSponsor };
+struct Rules {
+    bool on[3];
+    bool enabled(Feature f) const { return on[f]; }
+};
+enum Type { ltDID, ltACCOUNT_ROOT, ltDIR_NODE, ltSPONSORSHIP, ltRIPPLE_STATE };
+struct Keylet {
+    Type type;
+    UInt256 key;
+    auto operator<=>(Keylet const&) const = default;
+};
+namespace keylet {
+Keylet did(AccountID id) { assert(id == 7); return {ltDID,99}; }
+Keylet ownerDir(AccountID id) { assert(id == 7); return {ltDIR_NODE,0}; }
+Keylet account(AccountID id) { return {ltACCOUNT_ROOT,id}; }
+Keylet page(Keylet root, Page n) { assert(root == ownerDir(7)); return {ltDIR_NODE,n}; }
+Keylet sponsorship(AccountID, AccountID) { return {ltSPONSORSHIP,0}; }
+}
+
+enum VL { sfURI, sfDIDDocument, sfData };
+struct OptionalVL { VL tag; };
+OptionalVL operator~(VL tag) { return {tag}; }
+
+struct Values {
+    std::array<std::optional<std::string>,3> fields;
+    bool isFieldPresent(VL v) const { return fields[v].has_value(); }
+    void makeFieldAbsent(VL v) { fields[v].reset(); }
+    auto const& operator[](OptionalVL v) const { return fields[v.tag]; }
+    auto const& operator[](VL v) const { return fields[v].value(); }
+    auto& operator[](VL v) { if (!fields[v]) fields[v].emplace(); return fields[v].value(); }
+};
+struct STTx : Values {};
+struct STVector256 : std::vector<UInt256> {
+    void pushBack(UInt256 x) { push_back(x); }
+};
+
+enum SF_ACCOUNT { sfAccount, sfSponsor, sfHighSponsor, sfLowSponsor };
+enum SF_UINT32 { sfOwnerCount, sfSponsoredOwnerCount, sfSponsoringOwnerCount,
+                 sfSponsoringAccountCount, sfRemainingOwnerCount };
+enum U64 { sfOwnerNode, sfIndexNext, sfIndexPrevious };
+enum Amount { sfBalance };
+enum Hash { sfRootIndex };
+enum Vector { sfIndexes };
+
+struct SLE : Values {
+    using pointer = std::shared_ptr<SLE>;
+    using Ref = pointer const&;
+    using ConstRef = pointer const&;
+    using Values::operator[];
+    using Values::isFieldPresent;
+    Keylet id;
+    AccountID account = 0, sponsor = 0;
+    std::uint32_t counts[5]{};
+    Page links[3]{};
+    STVector256 indexes;
+    XRPAmount balance = 0;
+    explicit SLE(Keylet k) : id(k) {}
+    auto key() const { return id.key; }
+    Type getType() const { return id.type; }
+    AccountID getAccountID(SF_ACCOUNT f) const { return f == sfAccount ? account : sponsor; }
+    bool isFieldPresent(SF_ACCOUNT f) const { assert(f == sfSponsor); return sponsor != 0; }
+    auto& operator[](SF_ACCOUNT f) { assert(f == sfAccount); return account; }
+    auto& operator[](U64 f) { return links[f]; }
+    auto operator[](Amount) const { return balance; }
+    auto& at(SF_UINT32 f) { return counts[f]; }
+    auto getFieldU32(SF_UINT32 f) const { return counts[f]; }
+    Page getFieldU64(U64 f) const { return links[f]; }
+    void setFieldU64(U64 f, Page p) { links[f] = p; }
+    STVector256 getFieldV256(Vector) const { return indexes; }
+    void setFieldV256(Vector, STVector256 const& v) { indexes = v; }
+    void setFieldH256(Hash, UInt256) {}
+};
+
+@counts@
+};
+struct ApplyView {
+    Rules flags;
+    Fees schedule;
+    std::map<Keylet,SLE::pointer> rows;
+    auto const& rules() const { return flags; }
+    auto const& fees() const { return schedule; }
+    SLE::pointer peek(Keylet k) const {
+        auto it = rows.find(k);
+        return it == rows.end() ? nullptr : it->second;
+    }
+    void insert(SLE::Ref p) {
+        if (!rows.emplace(p->id,p).second) throw std::runtime_error("duplicate");
+    }
+    void erase(SLE::Ref p) {
+        if (!rows.erase(p->id)) throw std::runtime_error("missing");
+    }
+    void update(SLE::Ref p) { assert(peek(p->id) == p); }
+    void adjustOwnerCountHook(AccountID, OwnerCounts const&, OwnerCounts const&) {}
+    std::optional<Page> dirAdd(bool,Keylet const&,UInt256 const&,
+                               std::function<void(SLE::Ref)> const&);
+    bool dirRemove(Keylet const&,Page,UInt256 const&,bool);
+@insert@
+};
+using ReadView = ApplyView;
+auto describeOwnerDir(AccountID id) { return [id](SLE::Ref p) { p->account = id; }; }
+
+@directory@
+SLE::pointer getLedgerEntryReserveSponsor(ApplyView&, SLE::ConstRef,
+                                         SF_ACCOUNT const& = sfSponsor);
+@sponsor@
+@accounts@
+
+struct ApplyContext {
+    STTx tx;
+    ApplyView working;
+    beast::Journal journal;
+    ApplyView& view() { return working; }
+};
+using PreflightContext = ApplyContext;
+
+struct DIDSet {
+    ApplyContext& ctx_;
+    AccountID accountID_ = 7;
+    static NotTEC preflight(PreflightContext const&);
+    TER doApply();
+    void visitInvariantEntry(bool, SLE::ConstRef, SLE::ConstRef);
+    bool finalizeInvariants(STTx const&, TER, XRPAmount, ReadView const&, beast::Journal const&);
+};
+struct DIDDelete {
+    ApplyContext& ctx_;
+    AccountID accountID_ = 7;
+    static NotTEC preflight(PreflightContext const&);
+    static TER deleteSLE(ApplyContext&, Keylet, AccountID);
+    static TER deleteSLE(ApplyView&, SLE::pointer, AccountID, beast::Journal);
+    TER doApply();
+    void visitInvariantEntry(bool, SLE::ConstRef, SLE::ConstRef);
+    bool finalizeInvariants(STTx const&, TER, XRPAmount, ReadView const&, beast::Journal const&);
+};
+@set@
+@delete@
+
+// The test alphabet uses uniform blobs. Check every byte before compressing.
+void readFields(std::istream& in, Values& target) {
+    for (auto& field : target.fields) {
+        int token;
+        in >> token;
+        if (token != -1) field.emplace(token / 100, char(token % 100));
+    }
+}
+int summarize(std::optional<std::string> const& field) {
+    if (!field) return -1;
+    if (field->empty()) return 0;
+    int tag = field->front();
+    if (tag <= 0 || tag >= 100 ||
+        !std::ranges::all_of(*field, [&](char c){ return c == tag; }))
+        throw std::runtime_error("unexpected field bytes");
+    return int(field->size()) * 100 + tag;
+}
+std::optional<Page> page(std::istream& in) {
+    std::string text;
+    in >> text;
+    if (text == "-1") return {};
+    return std::stoull(text);
+}
+void directoryState(ApplyView& view, std::optional<Page> tail, unsigned size,
+                    std::optional<Page> member) {
+    if (!tail) return;
+    auto root = std::make_shared<SLE>(keylet::ownerDir(7));
+    view.insert(root);
+    auto node = root;
+    if (*tail != 0) {
+        node = std::make_shared<SLE>(keylet::page(root->id, *tail));
+        root->setFieldU64(sfIndexPrevious, *tail);
+        root->setFieldU64(sfIndexNext, *tail);
+        root->indexes.pushBack(51);
+        view.insert(node);
+    }
+    if (member) {
+        assert(*member == *tail);
+        node->indexes.pushBack(99);
+    }
+    while (node->indexes.size() < size)
+        node->indexes.pushBack(1000 - node->indexes.size());
+}
+std::string membership(ApplyView const& view) {
+    std::optional<Page> found;
+    for (auto const& [k,p] : view.rows)
+        if (k.type == ltDIR_NODE)
+            for (auto label : p->indexes)
+                if (label == 99) {
+                    if (found) throw std::runtime_error("duplicate membership");
+                    found = k.key;
+                }
+    return found ? std::to_string(*found) : "-1";
+}
+
+template<class Handler>
+void execute(ApplyContext& ctx, SLE::Ref owner, SLE::Ref sponsor) {
+    auto& view = ctx.view();
+    Handler handler{ctx};
+    TER const pre = handler.preflight(ctx);
+    auto const need = view.peek(owner->id)
+        ? accountReserve(view, owner, ctx.journal, {.ownerCountDelta = 1}) : -1;
+    // Isolated application is checked even for preflight-rejected patterns.
+    TER const raw = handler.doApply();
+    std::cout << pre << ' ' << (pre ? pre : raw) << ' ' << need << ' ' << raw << ' ';
+    auto const did = view.peek(keylet::did(7));
+    if (!did) {
+        std::cout << "-1 -1 0 -1 -1 -1";
+    } else {
+        std::cout << did->account << ' ' << did->links[sfOwnerNode] << ' ' << bool(did->sponsor);
+        for (auto const& f : did->fields) std::cout << ' ' << summarize(f);
+    }
+    std::cout << ' ' << membership(view)
+              << ' ' << owner->at(sfOwnerCount) << ' ' << owner->at(sfSponsoredOwnerCount)
+              << ' ' << sponsor->at(sfSponsoringOwnerCount)
+              << ' ' << handler.finalizeInvariants(ctx.tx,raw,0,view,ctx.journal) << '\n';
+}
+
+void run(std::istream& in) {
+    ApplyContext ctx{};
+    ApplyView& view = ctx.view();
+    auto& rule = view.flags.on;
+    char name;
+    in >> name >> rule[fixEmptyDID] >> rule[fixDirectoryLimit] >> rule[featureSponsor]
+       >> view.schedule.reserve >> view.schedule.increment;
+    auto tail = page(in);
+    unsigned size;
+    bool present, accountSponsored, objectSponsored;
+    auto owner = std::make_shared<SLE>(keylet::account(7));
+    auto sponsor = std::make_shared<SLE>(keylet::account(9));
+    owner->account = 7;
+    sponsor->account = 9;
+    in >> size >> present >> owner->balance >> owner->at(sfOwnerCount)
+       >> owner->at(sfSponsoredOwnerCount) >> owner->at(sfSponsoringOwnerCount)
+       >> accountSponsored >> owner->at(sfSponsoringAccountCount)
+       >> sponsor->at(sfSponsoringOwnerCount);
+    if (accountSponsored) owner->sponsor = 9;
+    if (present) view.insert(owner);
+    view.insert(sponsor);
+    int account;
+    in >> account;
+    auto ownerPage = page(in);
+    in >> objectSponsored;
+    auto did = std::make_shared<SLE>(keylet::did(7));
+    readFields(in,*did);
+    if (account != -1) {
+        did->account = account;
+        did->links[sfOwnerNode] = ownerPage.value();
+        if (objectSponsored) did->sponsor = 9;
+        view.insert(did);
+    }
+    directoryState(view,tail,size,page(in));
+    readFields(in,ctx.tx);
+    if (name == 'D') execute<DIDDelete>(ctx,owner,sponsor);
+    else execute<DIDSet>(ctx,owner,sponsor);
+}
+} // namespace xrpl
+
+int main() {
+    std::string line;
+    while (std::getline(std::cin,line)) {
+        std::istringstream in(line);
+        in.exceptions(std::ios::failbit | std::ios::badbit);
+        xrpl::run(in);
+        if (in.rdbuf()->in_avail()) throw std::runtime_error("extra input");
+    }
+    return std::cin.eof() ? 0 : 2;
+}

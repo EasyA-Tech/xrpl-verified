@@ -1,0 +1,88 @@
+// Minimal typed inputs for the release invariant bodies. No persistent state.
+#include <cstdint>
+#include <compare>
+using I = __int128;
+using U = unsigned __int128;
+using W = std::uint64_t;
+using D = std::int64_t;
+using TER = int;
+struct XRPAmount {
+    D value;
+    constexpr D drops() const {return value;}
+    constexpr auto operator<=>(XRPAmount const&) const = default;
+};
+struct STAmount {
+    D value;
+    bool isNative;
+    constexpr bool native() const {return isNative;}
+    constexpr XRPAmount xrp() const {return {value};}
+    constexpr STAmount operator-(STAmount x) const {return {value-x.value, true};}
+};
+constexpr bool isXRP(STAmount x){return x.native();}
+constexpr XRPAmount kInitialXrp{@cap@};
+@types@
+enum Field { sfBalance,sfAmount,sfFeeAmount,sfFee };
+struct SLE {
+    using ConstRef=SLE const*;
+    W tag;
+    D amount;
+    D balance;
+    constexpr unsigned getType() const {return tag & 65535;}
+    constexpr bool isFieldPresent(Field) const {return (tag>>16)&1;}
+    constexpr STAmount operator[](Field f) const {
+        return f==sfBalance ? STAmount{balance,bool((tag>>16)&1)}
+             : STAmount{amount, f==sfFeeAmount || bool((tag>>16)&1)};
+    }
+};
+struct STTx {
+    D auth;
+    constexpr STAmount getFieldAmount(Field) const {return {auth,true};}
+};
+struct ReadView {};
+namespace beast { struct Journal {}; }
+struct Ignore {
+    template <typename T> constexpr Ignore operator<<(T const&) const {return {};}
+};
+#define JLOG(...) Ignore{}
+#define UNREACHABLE(...) __builtin_unreachable()
+#define XRPL_ASSERT(...) ((void)0)
+struct TransactionFeeCheck {
+    static void visitEntry(bool,SLE::ConstRef,SLE::ConstRef);
+    static bool finalize(STTx const&,TER,XRPAmount,ReadView const&,beast::Journal const&);
+};
+struct XRPNotCreated {
+    I drops_;
+    __attribute__((always_inline)) void visitEntry(bool,SLE::ConstRef,SLE::ConstRef);
+    bool finalize(STTx const&,TER,XRPAmount,ReadView const&,beast::Journal const&) const;
+};
+struct XRPBalanceChecks {
+    bool bad_;
+    __attribute__((always_inline)) void visitEntry(bool,SLE::ConstRef,SLE::ConstRef);
+    bool finalize(STTx const&,TER,XRPAmount,ReadView const&,beast::Journal const&) const;
+};
+@bodies@
+static I wide(W lo,W hi){return I((U(hi)<<64)|lo);}
+extern "C" bool inv_fee(D fee,D auth){
+    return TransactionFeeCheck::finalize({auth},0,{fee},{},{});
+}
+extern "C" bool inv_net(W lo,W hi,D fee){
+    return XRPNotCreated{wide(lo,hi)}.finalize({},0,{fee},{},{});
+}
+extern "C" bool inv_balances(bool bad,W oldTag,D oldBalance,W newTag,D newBalance){
+    SLE s{oldTag,0,oldBalance}, t{newTag,0,newBalance};
+    XRPBalanceChecks c{bad};
+    c.visitEntry(false,oldTag&(1ULL<<17)?nullptr:&s,&t);
+    return c.finalize({},0,{}, {}, {});
+}
+__attribute__((always_inline)) static U step(W lo,W hi,W oldTag,D v,D b,W newTag,D w,D c){
+    SLE s{oldTag,v,b}, t{newTag,w,c};
+    XRPNotCreated x{wide(lo,hi)};
+    x.visitEntry(newTag&(1ULL<<17),oldTag&(1ULL<<17)?nullptr:&s,&t);
+    return U(x.drops_);
+}
+extern "C" W inv_low(W lo,W hi,W oldTag,D v,D b,W newTag,D w,D c){
+    return W(step(lo,hi,oldTag,v,b,newTag,w,c));
+}
+extern "C" W inv_high(W lo,W hi,W oldTag,D v,D b,W newTag,D w,D c){
+    return W(step(lo,hi,oldTag,v,b,newTag,w,c)>>64);
+}

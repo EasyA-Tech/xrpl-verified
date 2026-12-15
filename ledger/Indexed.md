@@ -1,0 +1,14 @@
+# Transaction indices for ordinary payments
+
+[Indexed.lean](proofs/Indexed.lean) proves that the [metadata envelope](Metadata.md) can assign an unambiguous application index to every receipt in a [mixed payment history](Settlement.md). **Decoding the resulting indices yields exactly 0 through the receipt count minus one, in order.** Fee-only commits consume an index. Discarded attempts have no receipt and consume none.
+
+The model starts from zero committed transactions in a closed ledger and excludes batches. [OpenView::txCount](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/ledger/OpenView.cpp#L123-L134) adds the base transaction count, the inserted map size and an inner transaction count. The projection sets both additional counts to zero, consistent with a [fresh ordinary view](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/ledger/OpenView.h#L169-L204). [ApplyStateTable.cpp](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/ledger/ApplyStateTable.cpp#L261-L296) obtains this count before insertion. [TxMeta::addRaw](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/protocol/TxMeta.cpp#L233-L264) takes a 32-bit index and a transaction result.
+
+## Construction and checks
+
+* `Inputs` allows at most 2³² receipts, so each zero-based position fits in 32 bits. The caller supplies a result code and affected-node bytes for each receipt. Successful transfers require code 0. Fee claims allow 104, 139, 145 or 147. The node bytes may occupy at most 918,733 bytes, leaving 11 bytes for the envelope.
+* `position_exact` uses distinct signed packets to find each receipt's original position. `chain_metadata` derives distinctness from the settlement proof given a canonical starting tree and a consistent account codec. `indexed_entry` proves the exact bytes, size bound and decoding result at each position.
+* `Order` expresses only a valid index and one-byte result at each position. `contiguous`, `unique_indices` and `count_at_insert` prove that each index equals the number of preceding commits and occurs once. `same_index` shows that identical envelopes in two ordered lists imply equal positions.
+* `indexed_map` combines these properties with [transaction map construction](TxMap.md). Under the local transaction-ID collision assumption, the rooted membership proof at each key returns the framed signed packet and the precise indexed metadata.
+
+The proof checks index assignment, envelope layout and bounds. The caller remains responsible for which fee-claim code occurred and for generating, sorting and encoding affected nodes. The result does not establish actual metadata generation, C++ transaction-count behavior, or reachability of a history of any particular size.

@@ -1,0 +1,128 @@
+// Synthetic observations and scalar arithmetic. The visitor, all finalizer
+// bodies and selected pool helpers are inserted verbatim from the pinned tree.
+#include <algorithm>
+#include <cassert>
+#include <stdexcept>
+#include <cstdint>
+#include <string_view>
+#include <iostream>
+#include <optional>
+#include <string>
+#include <type_traits>
+#include <utility>
+
+#define XRPL_ASSERT(cond, ...) assert(cond)
+#define XRPL_ASSERT_PARTS(cond, ...) assert(cond)
+namespace xrpl {
+template<class E, typename T> [[noreturn]] void Throw(T const& m) { throw E(m); }
+[[noreturn]] void logicError(char const* m) { throw std::logic_error(m); }
+}
+
+@number@
+
+namespace xrpl {
+@constants@
+
+enum class FreezeHandling { IgnoreFreeze };
+enum class AuthHandling { IgnoreAuth };
+enum class HashPrefix { TransactionId };
+enum {fixAMMv1_3 = 1, fixCleanup3_3_0 = 2, fixCleanup3_5_0 = 4};
+enum {sfAccount, sfLPTokenBalance, sfAMMID, sfAmount, sfAmount2, sfAsset, sfAsset2};
+namespace beast {
+constexpr Number kZero{};
+struct Journal {
+    Journal const& error() const { return *this; }
+    template<typename T> Journal const& operator<<(T const&) const { return *this; }
+};
+}
+#define JLOG(s) if (false) s
+
+using XRPAmount = long long;
+using IOUAmount = long long;
+using MPTAmount = long long;
+using AccountID = int;
+using TER = int;
+bool isTesSuccess(TER rc) { return rc == tesSUCCESS; }
+struct Issue {};
+struct STAmount {
+    Number n = 0;
+    int currency = 1;
+    bool operator==(STAmount const&) const = default;
+    bool operator>(STAmount const& rhs) const { return n > rhs.n; }
+    operator Number() const { return n; }
+    template<typename T> T get() const { return {}; }
+    std::string getText() const { return {}; }
+};
+struct SLE {
+    using ConstRef = SLE const*;
+    int tag, flags, has;
+    STAmount amount;
+    int getType() const { return tag; }
+    STAmount getFieldAmount(int) const { return amount; }
+    AccountID getAccountID(int) const { return 7; }
+    bool isFlag(int f) const { return flags & f; }
+    bool isFieldPresent(int) const { return has; }
+};
+struct Asset {
+    int index;
+    Asset(Issue) : index(0) {}
+    Asset(int n) : index(n) {}
+    Asset asset() const { return *this; }
+};
+struct STTx {
+    int tag;
+    int getTxnType() const { return tag; }
+    int getHash(HashPrefix) const { return 0; }
+    Asset operator[](int code) const { return {code}; }
+};
+struct ReadView {
+    int flags;
+    long long x, y, z;
+    ReadView const& rules() const { return *this; }
+    bool enabled(int f) const { return flags & f; }
+};
+STAmount accountHolds(ReadView const& v, AccountID, Asset a, FreezeHandling, AuthHandling, beast::Journal) {
+    return {Number(a.index == sfAmount2 ? v.z : a.index == sfAsset2 ? v.y : v.x)};
+}
+int currentFlags;
+bool isFeatureEnabled(int f) { return (currentFlags & 10) && (currentFlags & f); }
+STAmount toSTAmount(Asset, Number n) {
+    // Fixture creates have non-negative, in-range roots.
+    constexpr std::uint64_t lo = 1'000'000'000'000'000;
+    constexpr std::uint64_t hi = 9'999'999'999'999'999;
+    auto [m,e] = n.normalizeToRange<lo,hi>();
+    return {Number{static_cast<std::int64_t>(m),e}};
+}
+
+@declaration@
+@distance@
+@helpers@
+@invariant@
+}
+
+int main() {
+    using namespace xrpl;
+    ReadView v;
+    STTx tx;
+    int rc, n;
+    while (std::cin >> v.flags >> tx.tag >> rc >> v.x >> v.y >> v.z >> n) {
+        using Scale = MantissaRange::MantissaScale;
+        currentFlags = v.flags;
+        NumberMantissaScaleGuard guard(
+            !(v.flags & 8) ? Scale::Small :
+            (v.flags & 2) ? Scale::Large330 : Scale::LargeLegacy);
+        ValidAMM check;
+        for (int i = 0; i < n; ++i) {
+            SLE a{}, b{};
+            int deleted;
+            long long before, after;
+            if (!(std::cin >> a.tag >> b.tag >> deleted >> before >> after >> b.flags >> b.has >> b.amount.currency))
+                return 1;
+            a.amount.n = Number(before, -15);
+            b.amount.n = Number(after, -15);
+            check.visitEntry(deleted, a.tag ? &a : nullptr, &b);
+        }
+        std::cout << check.finalize(tx, rc, 0, v, {}) << '\n';
+    }
+    return std::cin.eof() ? 0 : 1;
+}

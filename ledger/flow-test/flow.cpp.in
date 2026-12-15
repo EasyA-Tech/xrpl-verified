@@ -1,0 +1,286 @@
+// Typed observations at the boundaries of the multi-strand payment loop.
+#include <algorithm>
+#include <compare>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <numeric>
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace boost::container {
+template<class T> using flat_set=std::set<T>;
+// Preserve ascending order, duplicates and invalidation on erase.
+template<class T> struct flat_multiset {
+    std::vector<T> data;
+    using const_iterator=typename std::vector<T>::const_iterator;
+    void reserve(std::size_t n){data.reserve(n);}
+    bool empty() const{return data.empty();}
+    void clear(){data.clear();}
+    auto begin() const{return data.begin();}
+    auto end() const{return data.end();}
+    void erase(const_iterator p){data.erase(p);}
+    const_iterator insert(T x){
+        return data.insert(std::upper_bound(begin(),end(),x),x);
+    }
+};
+}
+namespace boost::multiprecision {using int128_t=__int128;}
+namespace xrpl {
+using U32=std::uint32_t;
+using UInt256=std::uint64_t;
+using I64=std::int64_t;
+using TER=int;
+using N=std::uint64_t;
+using Keys=boost::container::flat_set<UInt256>;
+using Opt=std::optional<N>;
+@@ter@@
+#define JLOG(x) (x)
+#define XRPL_ASSERT(x,msg) do{if(!(x))std::abort();}while(false)
+#define UNREACHABLE(msg) std::abort()
+[[noreturn]] void invalid(){std::abort();}
+namespace beast {
+constexpr I64 kZero=0;
+struct Journal {
+    Journal trace()const{return {};}
+    template<class T> Journal operator<<(T const&)const{return {};}
+};
+}
+template<bool Token>struct Units {
+    I64 x;
+    Units(I64 n=0):x(n){}
+    I64 value()const{return x;}
+    I64 drops()const{return x;}
+    Units operator-(Units y)const{if(x<y.x||y.x<0)invalid();return Units(x-y.x);}
+    auto operator<=>(Units const&)const=default;
+};
+using XRPAmount=Units<false>;
+using MPTAmount=Units<true>;
+using EitherAmount=std::variant<XRPAmount,MPTAmount>;
+template<class T>concept StepAmount=std::is_same_v<T,XRPAmount>||std::is_same_v<T,MPTAmount>;
+template<bool T>std::string to_string(Units<T> a){return std::to_string(a.x);}
+struct Issue {N tag;};
+struct STAmount {
+    I64 x;
+    template<class T>bool holds()const{return true;}
+    template<class T>T get()const{return T{N(x)};}
+};
+template<class T>T toAmount(STAmount const& a){return T(a.x);}
+@@add@@
+@@step@@
+void setUnion(Keys& a,Keys const& b){a.insert(b.begin(),b.end());}
+namespace keylet {N offer(N k){return k;}}
+struct Number {
+    Number(int n,int exp){if(n!=1||exp!=-7)invalid();}
+};
+struct Relative {
+    N numerator,denominator;
+    bool operator<(Number const&)const{return (__int128(numerator)*10000000)<denominator;}
+};
+struct Rate {
+    N n;
+    Rate operator-(Rate const& b)const{if(b.n>n)invalid();return Rate{n-b.n};}
+    Relative operator/(Rate const& b)const{return {n,b.n};}
+};
+N observedQuality=0;
+struct Quality {
+    N value_;
+    explicit Quality(N n):value_(n){}
+    template<class O,class I>Quality(O,I):value_(observedQuality){}
+    Rate rate()const{return Rate{value_};}
+    @@compare@@
+};
+@@relative@@
+enum Feature {fixFillOrKill,fixCleanup3_5_0};
+struct Rules {
+    bool fill,cleanup,v2;
+    bool enabled(Feature f)const{return f==fixFillOrKill?fill:cleanup;}
+};
+struct Step {N index;};
+using Strand=std::vector<Step>;
+using AccountID=N;
+using uint256=N;
+struct Field {N side;};
+struct Expiry {};
+constexpr Field sfExpiration{0},sfAccount{1},sfTakerGets{2},sfTakerPays{3};
+Expiry operator~(Field){return {};}
+struct Offer {
+    N key;
+    struct Value {
+        N key,side;
+        operator AccountID()const{return 7;}
+        operator STAmount()const{return STAmount{I64(2*key+side-2)};}
+    };
+    Value operator[](Field f)const{return Value{key,f.side};}
+    bool operator[](Expiry)const{return key%7==1;}
+};
+struct ReadView {
+    N id;
+    Rules flags;
+    Rules rules()const{return flags;}
+    std::optional<Offer> read(N k)const{if(k%7==0)return {};return Offer{k};}
+};
+struct PaymentSandbox: ReadView {
+    PaymentSandbox(N id,Rules flags):ReadView{id,flags}{}
+    explicit PaymentSandbox(PaymentSandbox const* v):ReadView{*v}{}
+    void apply(PaymentSandbox& parent);
+    Opt peek(N k)const;
+};
+namespace path::detail {
+struct FlowDebugInfo {
+    void newLiquidityPass(){}
+    void pushLiquiditySrc(EitherAmount,EitherAmount){}
+    void pushPass(EitherAmount,EitherAmount,std::size_t){}
+};
+}
+@@result@@
+bool hasExpired(ReadView const&,bool value){return value;}
+bool isXRP(STAmount const&){return false;}
+N offerOwnerFunds(ReadView const& view,N owner,STAmount a,beast::Journal){
+    if(owner!=7||a.x%2!=0)invalid();
+    auto const kind=(a.x/2)%7;
+    return 20+(kind==2?view.id%2:kind==3?view.id%3:0);
+}
+bool checkLPTokenAuthorization(ReadView const& view,AccountID,Issue i){
+    auto const type=(i.tag/2)%7;
+    return !(type==4+i.tag%2 && view.id%2==0);
+}
+bool isTesSuccess(bool b){return b;}
+@@prior@@
+struct Candidate {
+    N upper,status,pay,get,quality,used,inactive,key,clip;
+};
+struct Request {
+    N serial,view,index;
+    bool multi;
+    Opt maximum;
+    N target,pay,get;
+};
+struct Trace {
+    std::vector<Candidate> candidates;
+    N passes=0,view=17;
+    U32 used=0;
+    bool multi=false;
+    Request last{};
+    std::vector<Request> selected;
+};
+Trace trace;
+struct AMMContext {
+    void setMultiPath(bool multi){++trace.passes;trace.multi=multi;}
+    bool multiPath()const{return trace.multi;}
+    void clear(){}
+    void update(){trace.selected.push_back(trace.last);}
+};
+void PaymentSandbox::apply(PaymentSandbox& parent){trace.view=parent.id=id;}
+Opt PaymentSandbox::peek(N k)const{if((k+id)%5==0)return {};return k;}
+void offerDelete(PaymentSandbox& view,Opt key,beast::Journal){
+    trace.view=view.id=(17*view.id+*key)%1000003+1;
+}
+std::optional<Quality> qualityUpperBound(ReadView const&,Strand const& s){
+    N bound=trace.candidates.at(s.at(0).index).upper;
+    if(!bound)return {};
+    return Quality{bound};
+}
+@@active@@
+// Supply the result of the strand-level quality-function projection.
+template<class O>
+O limitOut(ReadView const& v,Strand const& s,O amount,Quality const& limit){
+    auto const cap=trace.candidates.at(s.at(0).index).clip;
+    if(!cap)return amount;
+    auto const corrected=cap-(v.flags.v2&&limit.value_%2==0);
+    return O(std::min(N(amount.x),corrected));
+}
+template<class I,class O>struct StrandResult {
+    bool success;
+    I in;
+    O out;
+    std::optional<PaymentSandbox> sandbox;
+    Keys ofrsToRm;
+    U32 ofrsUsed;
+    bool inactive;
+};
+// This overload returns observed single-strand values to the release loop.
+template<class I,class O>StrandResult<I,O>
+flow(PaymentSandbox const& view,Strand const& strand,std::optional<I> const& maximum,
+     O const& target,beast::Journal){
+    auto const index=strand.at(0).index;
+    auto const& c=trace.candidates.at(index);
+    bool const ok=c.status==1||c.status==2||(c.status==3&&trace.passes>1)
+                  ||(c.status==4&&trace.passes==1);
+    bool const inactive=c.inactive==1||(c.inactive==2&&trace.passes>1);
+    Opt available;
+    if(maximum)available=N(maximum->x);
+    N const x=ok?std::min(c.pay,available.value_or(c.pay)):0;
+    N const y=(ok&&c.status!=1)?std::min(c.get,N(target.x)):0;
+    trace.last={trace.passes,view.id,index,trace.multi,available,N(target.x),x,y};
+    observedQuality=c.quality;
+    trace.used+=U32(c.used);
+    Keys marked;
+    if(c.key){marked.insert(c.key);marked.insert(9);marked.insert(c.key+1);}
+    N const state=(17*view.id+13*index+31*trace.passes+47*trace.multi+
+                   (available?*available%61+1:0)+N(target.x)%97)%1000003+1;
+    std::optional<PaymentSandbox> next;
+    if(ok)next.emplace(state,view.flags);
+    return {ok,I(I64(x)),O(I64(y)),next,marked,U32(c.used),inactive};
+}
+@@flow@@
+void emit(N x){std::cout<<' '<<x;}
+template<class I,class O>void execute(N flags,N mode,N target,N capType,N cap,bool partial,N limit,
+                                       std::vector<Strand> const& strands){
+    Rules const rules{bool(flags&1),bool(flags&2),bool(flags&4)};
+    PaymentSandbox base(17,rules);
+    std::optional<STAmount> max;
+    std::optional<Quality> minimum;
+    if(capType)max=STAmount{capType==1?I64(cap):I64(-1)};
+    if(limit)minimum=Quality{limit};
+    AMMContext context;
+    auto result=flow<I,O>(base,strands,O(I64(target)),partial,OfferCrossing(mode),
+                          minimum,max,{},context);
+    std::cout<<result.ter;
+    emit(result.in.x);emit(result.out.x);emit(result.sandbox?result.sandbox->id:0);
+    emit(result.removableOffers.size());
+    for(auto k:result.removableOffers)emit(k);
+    emit(trace.passes);emit(trace.used);emit(trace.view);emit(trace.selected.size());
+    for(auto const& r:trace.selected){
+        emit(r.serial);emit(r.view);emit(r.index);emit(r.multi);emit(r.maximum.has_value());
+        emit(r.maximum.value_or(0));emit(r.target);emit(r.pay);emit(r.get);
+    }
+    std::cout<<'\n';
+}
+void row(){
+    trace={};
+    N kind,flags,mode,target,capType,cap,limit,n;
+    bool partial;
+    if(!(std::cin>>kind>>flags>>mode>>target>>capType>>cap>>partial>>limit>>n)
+       ||n>8||kind>3||flags>7||mode>2||capType>2)invalid();
+    std::vector<Strand> strands;
+    for(N i=0;i<n;++i){
+        Candidate c;
+        if(!(std::cin>>c.upper>>c.status>>c.pay>>c.get>>c.quality>>c.used>>c.inactive>>c.key>>c.clip))
+            invalid();
+        trace.candidates.push_back(c);
+        strands.push_back({Step{i}});
+    }
+    auto run=[&]<class I,class O>(){execute<I,O>(flags,mode,target,capType,cap,partial,limit,strands);};
+    if(kind==0)run.template operator()<XRPAmount,XRPAmount>();
+    if(kind==1)run.template operator()<XRPAmount,MPTAmount>();
+    if(kind==2)run.template operator()<MPTAmount,XRPAmount>();
+    if(kind==3)run.template operator()<MPTAmount,MPTAmount>();
+}
+}
+int main(){
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
+    unsigned group;
+    while(std::cin>>group)xrpl::row();
+    if(!std::cin.eof())return 1;
+}
+

@@ -1,0 +1,21 @@
+{
+  "cases_sha256": "f803bd9a43356a3da690e9e42d4660d3b8951a7a1b7eb7fd94949dc1cac07356",
+  "claim_removed": 4737,
+  "control_disagreements": {
+    "apply": 4768,
+    "quotient": 213,
+    "reserve": 2107
+  },
+  "division_cases": 7760,
+  "final_status": {
+    "-195": 1615,
+    "0": 3702,
+    "104": 4106,
+    "125": 48,
+    "139": 1125,
+    "143": 2088
+  },
+  "finalizer_cases": 12684,
+  "inner_applied": 7052,
+  "results_sha256": "a5c9e4d27d10204a27cdf088d8c6039d4c404ae74b30eb7c27827c7cea29d321"
+}

@@ -1,0 +1,30 @@
+{
+  "cases": 7240,
+  "cases_sha256": "9ad2e42075e5b2d351a4b124d0fc6825f4f834777b4c38a0103fb9499a1adb06",
+  "control_disagreements": {
+    "cap": 728,
+    "compare": 320,
+    "cut": 434,
+    "fib": 1928,
+    "fixed": 136,
+    "initial": 2456,
+    "price": 48,
+    "strict": 72,
+    "threshold": 56,
+    "update": 7240
+  },
+  "groups": {
+    "1": 3584,
+    "2": 512,
+    "3": 1728,
+    "4": 768,
+    "5": 400,
+    "6": 248
+  },
+  "outcomes": {
+    "-1": 144,
+    "0": 4143,
+    "1": 2953
+  },
+  "results_sha256": "48541b0948488f8c1efcd0b5dac5972b8489a68f7873e1c015c5e2219441e35a"
+}

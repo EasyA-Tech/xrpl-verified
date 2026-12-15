@@ -1,0 +1,30 @@
+# Fourteen journal checks for direct XRP payments
+
+[Proof](proofs/PayJournal.lean) · [Account observations](proofs/PayRows.lean) · [All 33 checks](InvariantCoverage.md) · [Metadata sizes](PayMetadata.md)
+
+**`PayJournal.checks` proves that all fourteen verdicts in `JournalChecks.Checks` pass for the ordinary account projection.** It covers the original transfer, a sender-only fee claim after a failed invariant and the hypothetical second fee claim for oversized metadata. The theorem allows any rule snapshot, result code, ledger height, payer input and stage. The same proof applies to the [full pass and protocol-only recheck](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/Transactor.cpp#L1488-L1499). The release’s transaction-specific hook is outside these fourteen verdicts.
+
+## What a row must supply
+
+The hypothesis `PayRows.Ordinary` fixes the transaction type to Payment. Each visited key has an existing [AccountRoot](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/include/xrpl/protocol/detail/ledger_entries.macro#L129-L156) before and after the update. The edit retains the entry and carries the two balances from the keyed input rows. The lookup supplies the final owner count with the other facts at their defaults. Each final record meets `RootCodec.Valid`, including the native balance bound from zero through 100 quadrillion drops.
+
+`attached` recovers the edit, lookup, requested observation and valid final row for each member of the actual keyed list. `only` then gives entry tag 97 on both sides, for every observation type. These facts follow from [the same table events](proofs/JournalChecks.lean) for every check. The proof allows empty lists and does not need a bound on the number of callbacks.
+
+## Why the checks pass
+
+| Slots | Reason |
+|---|---|
+| 13–14 | No NFTokenPage is visited. `raw_counts` proves equality of [minted and burned totals](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/invariants/NFTInvariant.cpp#L186-L225) before reduction to 32 bits whenever the two counter fields agree per row. In this projection both fields are absent. |
+| 15 | The [clawback finalizer](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/invariants/InvariantCheck.cpp#L841-L871) accepts Payment by transaction type. |
+| 17–19 | No permissioned domain, offer or book directory is visited. `market_iff` proves precisely what remains of the [DEX finalizer](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/invariants/PermissionedDEXInvariant.cpp#L70-L123). On success any transaction DomainID must exist in the view. The direct profile has no DomainID. |
+| 21, 28 | `protection` and `amounts` use the same old and new field trees. For [immutable fields](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/invariants/InvariantCheck.cpp#L1247-L1291), the ledger type is unchanged and LedgerIndex is absent on both sides. The [amount visitor](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/invariants/InvariantCheck.cpp#L1396-L1424) sees only a flat tree with one native balance. |
+| 24 | Neither side of any edit is a [loan](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/invariants/LoanInvariant.cpp#L27-L63). |
+| 27, 29 | `empty_items` proves the [balance visitor](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/invariants/MPTInvariant.cpp#L470-L524) has no issuance or holding contributions. `finite_balances` discharges its checked arithmetic too. `no_holders` and `transfers` show that [the transfer visitor](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/invariants/MPTInvariant.cpp#L878-L919) has neither a deleted token nor an issuance to iterate over. The AccountRoot pseudo-account cache can be populated without affecting this verdict. |
+| 31 | `no_proposal` proves the entire [proposal scan](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/invariants/CosignerInvariant.cpp#L99-L147) remains at its initial value. No proposal or Ticket is touched. |
+| 32–33 | `no_movement` yields zero change in each of the [five sponsorship totals](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/invariants/SponsorshipInvariant.cpp#L20-L153) on every prefix. `finite_sponsor` proves that the signed checks return both true and the insufficient-owner counter never needs to increment. |
+
+The general sponsor lemmas permit nonzero counts when they stay constant, sponsor presence is unchanged and each new owner count covers its sponsored portion. The specialized theorem uses the ordinary profile’s absent sponsorship fields. It establishes the verdicts without asserting that each auxiliary cache equals a real validator’s cache.
+
+## Scope
+
+This is an implication from typed edits. For example, it does not force two distinct transfer keys, correct payment amounts, a sequence advance or a valid signature. [PayStage](proofs/PayStage.lean) supplies the journal hypotheses for the direct execution, and [PayChecks](proofs/PayChecks.lean) combines these votes with the other nineteen. [PayMetadata](PayMetadata.md) separately addresses the byte limits. The release’s [native transfer branch](https://github.com/XRPLF/rippled/blob/fc46e966d221aea0b78d9d3088c5c0be4151b79f/src/libxrpl/tx/transactors/payment/Payment.cpp#L857-L876) updates the two balances and may clear the destination password flag. Additional effects such as account creation, consuming Tickets, fee sponsorship and path execution require other journal shapes. The proofs concern the Lean visitors on normal returns. They do not establish general C++ execution or decoding equivalence.

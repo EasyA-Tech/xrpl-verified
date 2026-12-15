@@ -1,0 +1,140 @@
+{
+  "elf_sha256": "48c63b6183c9b30d14ca2884bcad1780886fe93fddb8640323fef10b969ba80a",
+  "z3": "4.13.4",
+  "functions": {
+    "seq_value": {
+      "start": "0x11000",
+      "instructions": 6,
+      "terminal_guards": 2,
+      "query_result": "unsat"
+    },
+    "seq_ticket": {
+      "start": "0x11018",
+      "instructions": 5,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "check_seq": {
+      "start": "0x1102c",
+      "instructions": 57,
+      "terminal_guards": 21,
+      "query_result": "unsat"
+    },
+    "check_prior": {
+      "start": "0x11110",
+      "instructions": 18,
+      "terminal_guards": 5,
+      "query_result": "unsat"
+    },
+    "consume_code": {
+      "start": "0x11158",
+      "instructions": 17,
+      "terminal_guards": 4,
+      "query_result": "unsat"
+    },
+    "consume_seq": {
+      "start": "0x1119c",
+      "instructions": 18,
+      "terminal_guards": 5,
+      "query_result": "unsat"
+    },
+    "consume_count": {
+      "start": "0x111e4",
+      "instructions": 8,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "consume_present": {
+      "start": "0x11204",
+      "instructions": 14,
+      "terminal_guards": 4,
+      "query_result": "unsat"
+    },
+    "consume_erase": {
+      "start": "0x1123c",
+      "instructions": 7,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "consume_cleanup": {
+      "start": "0x11258",
+      "instructions": 7,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "consume_owner": {
+      "start": "0x11274",
+      "instructions": 7,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "consume_dir": {
+      "start": "0x11290",
+      "instructions": 9,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "payer_id": {
+      "start": "0x112b4",
+      "instructions": 10,
+      "terminal_guards": 2,
+      "query_result": "unsat"
+    },
+    "tx_payer": {
+      "start": "0x112dc",
+      "instructions": 10,
+      "terminal_guards": 2,
+      "query_result": "unsat"
+    },
+    "payer_type": {
+      "start": "0x11304",
+      "instructions": 12,
+      "terminal_guards": 3,
+      "query_result": "unsat"
+    },
+    "payer_key": {
+      "start": "0x11334",
+      "instructions": 16,
+      "terminal_guards": 4,
+      "query_result": "unsat"
+    },
+    "payer_field": {
+      "start": "0x11374",
+      "instructions": 6,
+      "terminal_guards": 1,
+      "query_result": "unsat"
+    },
+    "fee_code": {
+      "start": "0x1138c",
+      "instructions": 61,
+      "terminal_guards": 55,
+      "query_result": "unsat"
+    },
+    "fee_balance": {
+      "start": "0x11480",
+      "instructions": 59,
+      "terminal_guards": 55,
+      "query_result": "unsat"
+    },
+    "fee_present": {
+      "start": "0x1156c",
+      "instructions": 60,
+      "terminal_guards": 55,
+      "query_result": "unsat"
+    },
+    "fee_update": {
+      "start": "0x1165c",
+      "instructions": 58,
+      "terminal_guards": 43,
+      "query_result": "unsat"
+    }
+  },
+  "negative_controls": {
+    "consume_seq": {
+      "pc": "0x111dc",
+      "original": "0x15051b",
+      "modified": "0x25051b",
+      "query_result": "sat"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+(set-logic QF_UFBV)
+; benchmark generated from python API
+(set-info :status unknown)
+(declare-fun now () (_ BitVec 32))
+(declare-fun mark () (_ BitVec 32))
+(assert
+ (let ((?x29 (ite (bvult mark now) (_ bv1 64) (_ bv0 64))))
+(let ((?x87 ((_ extract 31 31) mark)))
+(let ((?x84 (concat ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 ?x87 mark)))
+(let ((?x85 ((_ extract 31 31) now)))
+(let ((?x86 (concat ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 ?x85 now)))
+(let ((?x80 (ite (bvule ?x86 ?x84) (_ bv0 64) (_ bv1 64))))
+(let (($x53 (or (and true (and (distinct ?x80 ?x29) true)))))
+(let (($x50 (not (or true))))
+(or $x50 $x53))))))))))
+(check-sat)
